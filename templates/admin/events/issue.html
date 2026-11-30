@@ -1,0 +1,10 @@
+{% extends 'admin/base_site.html' %}
+{% block content %}<form method="post">{% csrf_token %}
+  <p>گواهی فقط برای ثبت‌نام‌های تأییدشده متعلق به رویداد قالب انتخابی صادر می‌شود.</p>
+  <label for="template-id">قالب گواهی</label><select id="template-id" name="template_id" required>
+    {% for item in templates %}<option value="{{ item.pk }}">{{ item.event }} — {{ item.title }}</option>{% endfor %}
+  </select>
+  {% for r in registrations %}<input type="hidden" name="_selected_action" value="{{ r.pk }}">{% endfor %}
+  <input type="hidden" name="action" value="issue_selected"><input type="hidden" name="confirm_issue" value="1">
+  <input type="submit" value="صدور گواهی">
+</form>{% endblock %}

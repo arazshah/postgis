@@ -106,6 +106,7 @@ INSTALLED_APPS = [
     "survey",
     "iranmap",
     "classroom",
+    "events",
     "analysis",
     "tools",
     "notifications",

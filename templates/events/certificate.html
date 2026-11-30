@@ -1,0 +1,8 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><style>
+@font-face { font-family: Vazir; src: url('{{ font_url }}'); font-weight:400; }
+@font-face { font-family: Vazir; src: url('{{ bold_font_url }}'); font-weight:700; }
+@page { size:A4 landscape; margin:12mm; }
+body { font-family:Vazir; text-align:center; color:#142f55; border:4px double #b79a52; padding:10mm; }
+h1 { font-size:28pt; margin:4mm; } h2 { font-size:23pt; margin:4mm; }
+.text { font-size:15pt; } .meta { font-size:11pt; } img { height:27mm; max-width:180mm; object-fit:contain; }
+</style><body><p>PostGIS.ir · {{ cert.snapshot.issuer }}</p><h1>{{ cert.snapshot.title }}</h1><p>{{ cert.snapshot.event }} — {{ cert.snapshot.date }}</p><h2>{{ cert.snapshot.name }}</h2><p class="text">{{ cert.snapshot.text|linebreaksbr }}</p>{% if cert.snapshot.duration %}<p>مدت: {{ cert.snapshot.duration }}</p>{% endif %}<p class="meta">تاریخ صدور: {{ issued_date }}</p><img src="{{ qr_url }}" alt="استعلام"><p class="meta" dir="ltr">{{ cert.code }}</p><p class="meta" dir="ltr">{{ url }}</p></body></html>
