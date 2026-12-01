@@ -17,7 +17,7 @@ class EventTests(TestCase):
         self.plan = Plan.objects.create(name='90 days', slug='event-test-90', duration_days=90, is_renewable=False,
                                         is_public=False)
         self.event = Event.objects.create(title='نشست', slug='test-event', event_date='۳ آذر', plan=self.plan,
-                                          published=True, sectors='دانشگاه')
+                                          published=True, completed=True, registration_open=False, sectors='دانشگاه')
         self.template = CertificateTemplate.objects.create(event=self.event, title='حضور', text='متن گواهی',
                                                             issuer='PostGIS.ir', auto_issue=True)
         self.url = reverse('events:detail', args=[self.event.slug])
@@ -47,10 +47,41 @@ class EventTests(TestCase):
 
     def test_unpublished_and_closed(self):
         self.client.force_login(self.user)
-        self.event.registration_open = False
+        self.event.claims_open = False
         self.event.save()
         self.client.post(self.url, {'full_name': 'نام'})
         self.assertFalse(Registration.objects.filter(event=self.event).exists())
         self.event.published = False
         self.event.save()
         self.assertEqual(self.client.get(self.url).status_code, 404)
+
+    def test_guest_registration_and_claim(self):
+        self.client.post(self.url, {'full_name': 'شرکت کننده', 'phone': self.user.phone})
+        row = Registration.objects.get(event=self.event)
+        self.assertIsNone(row.user_id)
+        approve(row)
+        self.assertFalse(PlanVoucher.objects.exists())
+        self.client.force_login(self.other)
+        self.client.post(reverse('events:mine'))
+        row.refresh_from_db()
+        self.assertIsNone(row.user_id)
+        self.client.force_login(self.user)
+        self.client.post(reverse('events:mine'))
+        row.refresh_from_db()
+        self.assertEqual(row.user_id, self.user.pk)
+        self.assertTrue(row.voucher_id)
+
+    def test_pre_event_never_grants_benefits(self):
+        self.event.completed = False
+        self.event.registration_open = True
+        self.event.save()
+        self.client.post(self.url, {'full_name': 'شرکت کننده', 'phone': self.user.phone})
+        row = Registration.objects.get(event=self.event)
+        self.assertEqual(row.phase, Registration.Phase.BEFORE)
+        approve(row)
+        self.assertFalse(PlanVoucher.objects.exists())
+        self.assertFalse(Certificate.objects.exists())
+        self.event.completed = True
+        self.event.save()
+        self.client.post(self.url, {'full_name': 'شرکت کننده', 'phone': self.user.phone})
+        self.assertEqual(Registration.objects.filter(event=self.event).count(), 2)

@@ -1,0 +1,14 @@
+{% extends 'events/layout.html' %}
+{% block title %}رویدادها و گواهی‌های من{% endblock %}
+{% block event_content %}
+<section class="ev-hero"><div><h1>رویدادها و گواهی‌های من</h1><p>پیگیری وضعیت درخواست‌ها، دریافت گواهی و فعال‌سازی هدیه</p></div></section>
+{% if verified %}<form method="post" class="ev-card">{% csrf_token %}<p>اگر قبلاً بدون ورود اطلاعات خود را ثبت کرده‌اید، درخواست‌های ثبت‌شده با شماره تأییدشده شما را به پنل خود متصل کنید.</p><button class="btn" type="submit">بازیابی درخواست‌های من</button></form>{% else %}<p class="ev-note">برای بازیابی درخواست، شماره همراه حساب باید تأیید شده باشد.</p>{% endif %}
+{% for r in registrations %}<section class="ev-card"><h2>{{ r.event.title }}</h2><p>{{ r.get_phase_display }} · {{ r.get_status_display }}</p>
+{% if r.event.completed and r.phase == 'after' and r.status == 'approved' %}
+{% if r.voucher and not r.voucher.used_at %}<a class="btn" href="{% url 'databases:create' %}?voucher={{ r.voucher_id }}">فعال‌سازی هدیه و ساخت پایگاه داده</a>{% endif %}
+{% for cert in r.certificates.all %}{% if not cert.revoked %}<p>{{ cert.snapshot.title }} <a class="btn ghost sm" href="{% url 'events:pdf' cert.code %}">دانلود PDF</a></p>{% endif %}{% empty %}<p>هنوز گواهی صادر نشده است.</p>{% endfor %}
+{% if r.event.pickup %}<p>{{ r.event.pickup|linebreaksbr }}</p>{% endif %}
+{% endif %}
+{% if r.event.published %}<p><a href="{% url 'events:detail' r.event.slug %}">صفحه رویداد</a></p>{% endif %}</section>{% empty %}<p class="ev-note">درخواستی در حساب شما وجود ندارد.</p>{% endfor %}
+<a href="{% url 'events:index' %}">مشاهده همه رویدادها</a>
+{% endblock %}

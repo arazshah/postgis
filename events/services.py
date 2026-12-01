@@ -16,11 +16,12 @@ from .models import Certificate, Registration
 
 
 def notify(r, title, body, key):
-    path = reverse('events:detail', args=[r.event.slug])
-    Notification.objects.create(user=r.user, title=title, body=body, level=Notification.Level.SUCCESS,
-                                url=path, action='مشاهده رویداد')
+    path = reverse('events:mine')
+    if r.user_id:
+        Notification.objects.create(user=r.user, title=title, body=body, level=Notification.Level.SUCCESS,
+                                    url=path, action='مشاهده رویداد')
     url = settings.CANONICAL_URL + path
-    if r.event.notify_email:
+    if r.user_id and r.event.notify_email:
         transaction.on_commit(lambda: mail.notice(r.user, title, body, url=url, key=key), robust=True)
     if r.event.notify_sms:
         transaction.on_commit(lambda: send_text(r.phone, f'{title}\n{url}'), robust=True)
@@ -29,7 +30,8 @@ def notify(r, title, body, key):
 @transaction.atomic
 def issue(registration, template):
     r = Registration.objects.select_for_update().get(pk=registration.pk)
-    if r.status != Registration.Status.APPROVED or template.event_id != r.event_id:
+    if (r.status != Registration.Status.APPROVED or template.event_id != r.event_id
+            or r.phase != Registration.Phase.AFTER or not r.event.completed):
         raise ValidationError('ثبت‌نام تأییدشده و قالب همین رویداد لازم است.')
     existing = Certificate.objects.filter(registration=r, template=template).first()
     if existing:
@@ -58,12 +60,14 @@ def approve(registration):
     first_approval = r.status != Registration.Status.APPROVED
     event = r.event
     event.clean()
-    if event.plan_id and not r.voucher_id:
+    benefits = event.completed and r.phase == Registration.Phase.AFTER
+    if benefits and event.plan_id and r.user_id and not r.voucher_id:
         r.voucher = PlanVoucher.objects.create(user=r.user, plan=event.plan)
     r.status = Registration.Status.APPROVED
     r.save(update_fields=['status', 'voucher'])
     if first_approval:
         notify(r, 'ثبت‌نام رویداد تأیید شد', event.title, f'event-registration:{r.pk}')
-    for template in event.certificate_templates.filter(auto_issue=True):
-        issue(r, template)
+    if benefits:
+        for template in event.certificate_templates.filter(auto_issue=True):
+            issue(r, template)
     return r
