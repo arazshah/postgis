@@ -1,29 +1,26 @@
-{% extends 'base.html' %}{% load fa %}
+{% extends 'events/layout.html' %}
+{% load fa %}
 {% block title %}{{ event.title }} — PostGIS.ir{% endblock %}
-{% block content %}
-<div class="wrap page narrow">
-  <section class="card" style="border-top:5px solid #b79a52">
-    <p class="kicker">رویدادهای PostGIS.ir</p><h1>{{ event.title }}</h1>
-    {% if event.poster %}<img src="{% url 'events:poster' event.slug %}" alt="پوستر {{ event.title }}" style="max-width:100%;max-height:420px;object-fit:contain">{% endif %}
-    <p>{{ event.event_date }} · {{ event.venue }}</p><p>{{ event.description|linebreaksbr }}</p>
-    {% if event.plan %}<p class="badge success">{{ event.trial_days|fanum }} روز استفاده رایگان پس از تأیید</p>{% endif %}
-  </section>
-  <section class="card" style="margin-top:1rem">
-    {% if mine %}
-      <h2>وضعیت درخواست: {{ mine.get_status_display }}</h2>
-      {% if mine.status == 'approved' %}
-        {% if mine.voucher and not mine.voucher.used_at %}<a class="btn" href="{% url 'databases:create' %}?voucher={{ mine.voucher_id }}">ساخت پایگاه داده با هدیه رویداد</a>{% endif %}
-        <h3>گواهینامه‌ها</h3>
-        {% for cert in mine.certificates.all %}{% if not cert.revoked %}<p>{{ cert.snapshot.title }} — <a class="btn ghost sm" href="{% url 'events:pdf' cert.code %}">دانلود PDF</a></p>{% endif %}{% empty %}<p>هنوز گواهی صادر نشده است.</p>{% endfor %}
-        {% if event.pickup %}<h3>دریافت نسخه فیزیکی</h3><p>{{ event.pickup|linebreaksbr }}</p>{% endif %}
-      {% endif %}
-    {% elif not event.registration_open %}<p>ثبت‌نام بسته است.</p>
-    {% elif not user.is_authenticated %}<h2>ثبت‌نام شرکت‌کنندگان</h2><p>برای ثبت درخواست با شماره همراه خود وارد شوید.</p><a class="btn" href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">ورود و ثبت‌نام</a>
-    {% elif not eligible %}<p>برای ثبت‌نام، حساب کاربری با شماره همراه تأییدشده لازم است. با پشتیبانی تماس بگیرید.</p>
-    {% else %}<h2>تکمیل اطلاعات شرکت‌کننده</h2><p>شماره همراه تأییدشده: <b dir="ltr">{{ user.phone }}</b></p>
-      <form method="post">{% csrf_token %}{{ form.as_p }}<p class="small muted">در صورت صدور گواهی، نام شما در صفحه استعلام آن نمایش داده می‌شود.</p><button class="btn" type="submit">ثبت درخواست</button></form>
-    {% endif %}
-  </section>
-  <p><a href="{% url 'core:help' %}">آموزش استفاده از PostGIS.ir</a></p>
-</div>
+{% block event_content %}
+<p><a href="{% url 'events:index' %}">رویدادها ←</a></p>
+<section class="ev-hero"><div>
+<span class="ev-tag{% if event.completed %} ev-done{% endif %}">{% if event.completed %}برگزار شده · ثبت‌نام پایان یافته{% elif accepting %}ثبت‌نام باز{% else %}ثبت‌نام بسته{% endif %}</span>
+<h1>{{ event.title }}</h1><p>{{ event.event_date }} · {{ event.venue }}</p><p>{{ event.description|linebreaksbr }}</p>
+{% if event.completed and event.claims_open and event.plan %}<p>هدیه ویژه شرکت‌کنندگان: {{ event.trial_days|fanum }} روز استفاده رایگان پس از تأیید</p>{% endif %}
+</div>{% if event.poster %}<img src="{% url 'events:poster' event.slug %}" alt="پوستر {{ event.title }}">{% endif %}</section>
+<section class="ev-card">
+{% if mine %}
+<h2>وضعیت درخواست: {{ mine.get_status_display }}</h2><a class="btn" href="{% url 'events:mine' %}">پیگیری در پنل شخصی</a>
+{% elif accepting %}
+<h2>{% if event.completed %}درخواست گواهی و هدیه رویداد{% else %}ثبت‌نام در رویداد{% endif %}</h2>
+<p>{% if event.completed %}اگر در این رویداد حضور داشتید، اطلاعات خود را ثبت کنید. پس از بررسی و تأیید، گواهی و هدیه در حساب شما قابل دریافت خواهد بود.{% else %}برای حضور در رویداد فرم زیر را تکمیل کنید.{% endif %}</p>
+<form method="post" class="ev-form">{% csrf_token %}{{ form.non_field_errors }}
+{% for field in form %}<div class="ev-field{% if field.name == 'sectors' or field.name == 'interests' %} ev-wide{% endif %}">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+<div class="ev-wide ev-note">برای ثبت اطلاعات نیازی به ورود نیست. برای پیگیری و دریافت گواهی یا هدیه با همین شماره همراه وارد شوید.</div>
+{% if event.completed %}<p class="ev-wide">در صورت صدور گواهی، نام شما در صفحه استعلام اصالت نمایش داده می‌شود.</p>{% endif %}
+<div class="ev-wide ev-actions"><button class="btn" type="submit">{% if event.completed %}ثبت درخواست{% else %}ثبت‌نام{% endif %}</button></div>
+</form>
+{% else %}<h2>{% if event.completed %}پذیرش درخواست گواهی و هدیه بسته است{% else %}ثبت‌نام بسته است{% endif %}</h2>{% endif %}
+</section>
+<section class="ev-card"><h2>پیگیری درخواست‌های قبلی</h2><p>با شماره همراه ثبت‌شده وارد شوید و وضعیت درخواست خود را در پنل مشاهده کنید.</p><a class="btn ghost" href="{% url 'events:mine' %}">رویدادها و گواهی‌های من</a></section>
 {% endblock %}

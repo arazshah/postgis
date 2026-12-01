@@ -14,7 +14,9 @@ class Event(models.Model):
     venue = models.CharField('محل برگزاری', max_length=200, blank=True)
     published = models.BooleanField('انتشار', default=False)
     registration_open = models.BooleanField('ثبت‌نام باز', default=True)
-    auto_approve = models.BooleanField('تأیید خودکار', default=False)
+    completed = models.BooleanField('رویداد پایان یافته', default=False)
+    claims_open = models.BooleanField('پذیرش درخواست گواهی و هدیه', default=True)
+    auto_approve = models.BooleanField('تأیید خودکار ثبت‌نام پیش از رویداد', default=False)
     notify_email = models.BooleanField('ارسال ایمیل تأیید', default=False)
     notify_sms = models.BooleanField('ارسال پیامک تأیید', default=False)
     plan = models.ForeignKey('databases.Plan', on_delete=models.PROTECT, null=True, blank=True, verbose_name='پلن هدیه')
@@ -38,13 +40,18 @@ class Event(models.Model):
 
 
 class Registration(models.Model):
+    class Phase(models.TextChoices):
+        BEFORE = 'before', 'ثبت‌نام پیش از رویداد'
+        AFTER = 'after', 'درخواست گواهی و هدیه'
+
     class Status(models.TextChoices):
         PENDING = 'pending', 'در انتظار بررسی'
         APPROVED = 'approved', 'تأیید شده'
         REJECTED = 'rejected', 'رد شده'
 
     event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name='registrations')
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
+    phase = models.CharField('نوع درخواست', max_length=6, choices=Phase.choices, default=Phase.AFTER)
     full_name = models.CharField('نام و نام خانوادگی', max_length=150)
     organization = models.CharField('سازمان / شرکت / دانشگاه', max_length=200, blank=True)
     position = models.CharField('سمت', max_length=150, blank=True)
@@ -59,8 +66,8 @@ class Registration(models.Model):
     class Meta:
         verbose_name = 'ثبت‌نام رویداد'
         verbose_name_plural = 'ثبت‌نام‌های رویداد'
-        constraints = [models.UniqueConstraint(fields=['event', 'user'], name='event_unique_user'),
-                       models.UniqueConstraint(fields=['event', 'phone'], name='event_unique_phone')]
+        constraints = [models.UniqueConstraint(fields=['event', 'user', 'phase'], name='event_unique_user'),
+                       models.UniqueConstraint(fields=['event', 'phone', 'phase'], name='event_unique_phone')]
 
     def __str__(self):
         return f'{self.full_name} — {self.event}'

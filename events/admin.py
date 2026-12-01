@@ -16,17 +16,17 @@ class CertificateTemplateInline(admin.TabularInline):
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
-    list_display = ('title', 'slug', 'published', 'registration_open', 'trial_days')
+    list_display = ('title', 'slug', 'published', 'registration_open', 'completed', 'claims_open', 'trial_days')
     prepopulated_fields = {'slug': ('title',)}
     inlines = [CertificateTemplateInline]
 
 
 @admin.register(Registration)
 class RegistrationAdmin(admin.ModelAdmin):
-    list_display = ('full_name', 'event', 'organization', 'phone', 'status', 'created_at')
-    list_filter = ('event', 'status')
+    list_display = ('full_name', 'event', 'organization', 'phone', 'phase', 'status', 'created_at')
+    list_filter = ('event', 'phase', 'status')
     search_fields = ('full_name', 'phone', 'email', 'organization')
-    readonly_fields = ('event', 'user', 'phone', 'voucher', 'status', 'created_at')
+    readonly_fields = ('event', 'user', 'phone', 'phase', 'voucher', 'status', 'created_at')
     actions = ['approve_selected', 'reject_selected', 'issue_selected', 'export_selected']
 
     def has_add_permission(self, request):
@@ -49,7 +49,7 @@ class RegistrationAdmin(admin.ModelAdmin):
 
     @admin.action(description='صدور گواهی با انتخاب قالب', permissions=['change'])
     def issue_selected(self, request, queryset):
-        approved = queryset.filter(status=Registration.Status.APPROVED)
+        approved = queryset.filter(status=Registration.Status.APPROVED, phase=Registration.Phase.AFTER, event__completed=True)
         templates = CertificateTemplate.objects.filter(event_id__in=approved.values('event_id'))
         if request.POST.get('confirm_issue'):
             try:

@@ -19,8 +19,35 @@ from accounts.decorators import site_user_required
 from kernel.reports import FONT_URL, LOGO_URL, ReportError, to_pdf
 
 from .forms import RegistrationForm
-from .models import Certificate, Event
+from .models import Certificate, Event, Registration
 from .services import approve
+
+
+@require_safe
+def index(request):
+    return render(request, 'events/index.html', {'events': Event.objects.filter(published=True).order_by('completed', '-pk')})
+
+
+def verified(user):
+    return user.is_authenticated and not user.is_staff and user.phone and user.phone_verified_at
+
+
+@never_cache
+@site_user_required
+@require_http_methods(['GET', 'POST'])
+def mine(request):
+    user = request.user
+    if verified(user) and request.method == 'POST':
+        with transaction.atomic():
+            rows = Registration.objects.select_for_update().filter(user__isnull=True, phone=user.phone)
+            for row in rows:
+                row.user = user
+                row.save(update_fields=['user'])
+                if row.status == Registration.Status.APPROVED:
+                    approve(row)
+        return redirect('events:mine')
+    registrations = Registration.objects.filter(user=user).select_related('event', 'voucher').prefetch_related('certificates')
+    return render(request, 'events/mine.html', {'registrations': registrations, 'verified': verified(user)})
 
 
 @never_cache
@@ -28,31 +55,38 @@ from .services import approve
 def detail(request, slug):
     event = get_object_or_404(Event, slug=slug, published=True)
     user = request.user
-    mine = None
+    eligible = verified(user)
+    phase = Registration.Phase.AFTER if event.completed else Registration.Phase.BEFORE
+    accepting = event.claims_open if event.completed else event.registration_open
+    mine = event.registrations.filter(user=user, phase=phase).first() if eligible else None
     form = None
-    eligible = user.is_authenticated and not user.is_staff and user.phone and user.phone_verified_at
-    if eligible:
-        mine = event.registrations.filter(user=user).first()
-        if not mine and event.registration_open:
-            form = RegistrationForm(request.POST if request.method == 'POST' else None, event=event,
-                                    initial={'full_name': user.full_name, 'organization': user.organization,
-                                             'email': user.email})
-            if request.method == 'POST' and form.is_valid():
-                try:
-                    with transaction.atomic():
-                        locked = Event.objects.select_for_update().get(pk=event.pk)
-                        if not locked.published or not locked.registration_open:
-                            raise ValidationError('ثبت‌نام بسته است.')
-                        mine = form.save(commit=False)
-                        mine.event, mine.user, mine.phone = locked, user, user.phone
-                        mine.save()
-                        if locked.auto_approve:
-                            approve(mine)
-                except (IntegrityError, ValidationError):
-                    messages.error(request, 'ثبت‌نام انجام نشد؛ اطلاعات را بررسی کنید یا با پشتیبانی تماس بگیرید.')
-                return redirect('events:detail', slug=slug)
+    if accepting and not mine:
+        initial = {'full_name': user.full_name, 'organization': user.organization,
+                   'email': user.email, 'phone': user.phone} if eligible else {}
+        form = RegistrationForm(request.POST if request.method == 'POST' else None, event=event, initial=initial)
+        if eligible:
+            form.fields['phone'].disabled = True
+        if request.method == 'POST' and form.is_valid():
+            try:
+                with transaction.atomic():
+                    locked = Event.objects.select_for_update().get(pk=event.pk)
+                    if not locked.published or locked.completed != event.completed or not (
+                        locked.claims_open if locked.completed else locked.registration_open
+                    ):
+                        raise ValidationError('پذیرش درخواست بسته است.')
+                    row = form.save(commit=False)
+                    row.event, row.phase = locked, phase
+                    row.user = user if eligible else None
+                    if not Registration.objects.filter(event=locked, phone=row.phone, phase=phase).exists():
+                        row.save()
+                        if eligible and not locked.completed and locked.auto_approve:
+                            approve(row)
+                messages.success(request, 'درخواست دریافت شد. برای پیگیری با همین شماره همراه وارد حساب خود شوید.')
+            except (IntegrityError, ValidationError):
+                messages.error(request, 'ثبت درخواست انجام نشد؛ دوباره تلاش کنید.')
+            return redirect('events:detail', slug=slug)
     return render(request, 'events/detail.html', {'event': event, 'mine': mine, 'form': form,
-                                                   'eligible': eligible})
+                                                   'accepting': accepting, 'eligible': eligible})
 
 
 @never_cache

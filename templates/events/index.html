@@ -1,0 +1,11 @@
+{% extends 'events/layout.html' %}
+{% block title %}رویدادها — PostGIS.ir{% endblock %}
+{% block event_content %}
+<section class="ev-hero"><div><span class="ev-tag">جامعه علوم مکانی</span><h1>رویدادهای PostGIS.ir</h1><p>نشست‌ها، کارگاه‌ها و دوره‌های تخصصی؛ ثبت‌نام و پیگیری درخواست‌های رویدادهای برگزارشده.</p><a class="btn ghost" href="{% url 'events:mine' %}">رویدادها و گواهی‌های من</a></div></section>
+<div class="ev-grid">{% for event in events %}<article class="ev-card">
+{% if event.poster %}<img class="ev-thumb" src="{% url 'events:poster' event.slug %}" alt="پوستر {{ event.title }}">{% endif %}
+<p><span class="ev-tag{% if event.completed %} ev-done{% endif %}">{% if event.completed %}برگزار شده{% elif event.registration_open %}ثبت‌نام باز{% else %}ثبت‌نام بسته{% endif %}</span></p>
+<h2>{{ event.title }}</h2><p>{{ event.event_date }} · {{ event.venue }}</p><p>{{ event.description|truncatechars:160 }}</p>
+<a class="btn" href="{% url 'events:detail' event.slug %}">{% if event.completed and event.claims_open %}درخواست گواهی و هدیه{% elif not event.completed and event.registration_open %}ثبت‌نام رویداد{% else %}مشاهده جزئیات{% endif %}</a>
+</article>{% empty %}<section class="ev-card">هنوز رویدادی منتشر نشده است.</section>{% endfor %}</div>
+{% endblock %}

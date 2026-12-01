@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block head %}
+<style>
+.ev-wrap{max-width:1120px;margin:2rem auto;padding:0 18px;line-height:1.9}
+.ev-hero{background:linear-gradient(125deg,#07585b,#163c50);color:white;padding:2rem;border-radius:20px;margin-bottom:24px;display:grid;grid-template-columns:2fr 1fr;gap:24px;align-items:center}
+.ev-hero h1{color:white;font-size:clamp(24px,4vw,36px);line-height:1.5;margin:8px 0}
+.ev-hero p{margin:8px 0}.ev-hero img{width:100%;max-height:300px;object-fit:contain;border-radius:12px}
+.ev-tag{display:inline-block;background:#e6f4f1;color:#07585b;padding:4px 12px;border-radius:30px;font-weight:bold}
+.ev-done{background:#ffefd3;color:#805000}
+.ev-card{background:var(--card,#fff);border:1px solid #d6e0df;border-radius:18px;padding:24px;margin:16px 0;box-shadow:0 9px 24px #123e4910}
+.ev-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}.ev-grid .ev-card{margin:0}
+.ev-card h2,.ev-card h3{margin-top:0}.ev-card p{margin:8px 0 16px}
+.ev-thumb{width:100%;height:180px;object-fit:contain;background:#eef5f3;border-radius:10px}
+.ev-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.ev-form .ev-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ev-field label{font-weight:600}.ev-field input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #aebfbd;border-radius:10px;background:var(--card,#fff);color:inherit;font:inherit}
+.ev-field input:focus{outline:2px solid #178a8b;outline-offset:2px}
+.ev-wide{grid-column:1/-1}.ev-field>div{display:flex;flex-wrap:wrap;gap:10px}.ev-field>div>div{background:#e8f3f0;color:#194b4f;border-radius:10px;padding:7px 12px}.ev-field>div label{font-weight:400;cursor:pointer}
+.ev-note{padding:14px;background:#e8f3f0;color:#164b4f;border-radius:10px}.ev-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ev-wrap .errorlist{color:#ac2020;margin:0;padding:0 18px}
+@media(max-width:680px){.ev-hero,.ev-form{grid-template-columns:1fr}.ev-card{padding:16px}.ev-hero{padding:20px}.ev-wrap{margin:1rem auto}}
+</style>
+{% endblock %}
+{% block content %}<main class="ev-wrap">{% block event_content %}{% endblock %}</main>{% endblock %}

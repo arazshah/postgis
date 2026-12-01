@@ -67,6 +67,7 @@
       <div class="pop-who">{% if user.full_name %}<b>{{ user.full_name }}</b><span class="small muted">{{ user.organization|default:"دانشگاه / شرکت را در پروفایل بنویسید" }}</span>{% else %}<b class="ltr">{{ user.phone|default:user.email|default:user.get_username }}</b><a class="small" href="{% url 'accounts:profile' %}">نام و دانشگاه / شرکت را کامل کنید</a>{% endif %}</div>
       <div class="msep"></div>
       <a role="menuitem" href="{% url 'databases:dashboard' %}">{% icon "db" 18 %}<span>پایگاه‌های داده من</span></a>
+      <a role="menuitem" href="{% url 'events:mine' %}">{% icon "book" 18 %}<span>رویدادها و گواهی‌های من</span></a>
       <a role="menuitem" href="{% url 'billing:invoices' %}">{% icon "card" 18 %}<span>صورتحساب‌ها و پلن</span></a>
       <a role="menuitem" href="{% url 'plugins' %}">{% icon "cube" 18 %}<span>بازارچه پلاگین</span></a>
       <a role="menuitem" href="{% url 'accounts:profile' %}">{% icon "user" 18 %}<span>پروفایل و تنظیمات</span></a>
@@ -81,6 +82,7 @@
     <button class="btn ghost sm menu-toggle" aria-controls="mainnav" aria-expanded="false">منو</button>
     <nav class="nav" id="mainnav" aria-label="منوی اصلی">
       {% with u=request.resolver_match.url_name ns=request.resolver_match.namespace %}
+      <a href="{% url 'events:index' %}">رویدادها</a>
       <a class="nav-hot" href="{% url 'plugins' %}" {% if u == 'plugins' or u == 'plugin_detail' %}aria-current="page"{% endif %}>بازارچه پلاگین</a>
       <a href="{% url 'core:help' %}" {% if ns == 'core' and u == 'help' or u == 'help_page' %}aria-current="page"{% endif %}>راهنما</a>
       <a href="{% url 'core:docs' %}" {% if ns == 'core' and u == 'docs' or u == 'doc' %}aria-current="page"{% endif %}>آموزش</a>
