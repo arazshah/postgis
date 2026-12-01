@@ -74,7 +74,23 @@ def user_can_create(user, ignore_limit: bool = False) -> tuple[bool, str]:
 def create_database(user, label: str, password: str, extension_names: list[str], plan: Plan | None = None,
                     username: str | None = None, voucher=None, ignore_limit: bool = False) -> UserDatabase:
     if voucher is not None:
-        if voucher.user_id != user.pk or voucher.used_by_id:
+        # Serialize redemption, including provisioning, so concurrent requests cannot reuse a voucher.
+        from billing.models import PlanVoucher
+
+        error = None
+        with transaction.atomic():
+            voucher = PlanVoucher.objects.select_for_update().select_related('plan').get(pk=voucher.pk)
+            try:
+                return _create_database(user, label, password, extension_names, plan, username, voucher, ignore_limit)
+            except ServiceError as exc:
+                error = exc
+        raise error
+    return _create_database(user, label, password, extension_names, plan, username, voucher, ignore_limit)
+
+
+def _create_database(user, label, password, extension_names, plan, username, voucher, ignore_limit):
+    if voucher is not None:
+        if voucher.user_id != user.pk or voucher.used_at or voucher.used_by_id:
             raise ServiceError("این اعتبار قابل استفاده نیست.")
         plan = voucher.plan
     plan = plan or default_plan()

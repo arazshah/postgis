@@ -302,7 +302,7 @@ def maintenance() -> dict:
 
 
 def unused_vouchers(user):
-    return PlanVoucher.objects.filter(user=user, used_by__isnull=True).select_related("plan")
+    return PlanVoucher.objects.filter(user=user, used_by__isnull=True, used_at__isnull=True).select_related("plan")
 
 
 # ---------------------------------------------------------------------- بازارچه پلاگین (ADR-0008 مرحله‌ی ۶)

@@ -1,0 +1,4 @@
+{% extends 'base.html' %}
+{% block title %}استعلام گواهی{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block content %}<div class="wrap page narrow"><section class="card"><h1>استعلام اصالت گواهی</h1>{% if cert.revoked %}<p class="msg error">این گواهی ابطال شده است.</p>{% else %}<p class="msg success">گواهی معتبر است.</p><h2>{{ cert.snapshot.title }}</h2><p>{{ cert.snapshot.name }}</p><p>{{ cert.snapshot.event }} — {{ cert.snapshot.date }}</p><p>{{ cert.snapshot.issuer }}</p>{% endif %}<p dir="ltr">{{ cert.code }}</p></section></div>{% endblock %}

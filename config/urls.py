@@ -57,6 +57,7 @@ urlpatterns = [
     path("billing/", include("billing.urls")),
     path("support/", include("support.urls")),
     path("class/", include("classroom.urls")),
+    path("events/", include("events.urls")),
     path("go/", include("analytics.urls")),
     path("r/<str:code>/", _r_short, name="r_short"),       # پیش از winback.urls: فقط مسیر تک‌بخشی را می‌گیرد
     path("r/", include("winback.urls")),

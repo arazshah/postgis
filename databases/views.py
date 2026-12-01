@@ -102,7 +102,7 @@ def create(request):
     voucher_id = request.GET.get("voucher") or request.POST.get("voucher")
     if voucher_id:
         voucher = PlanVoucher.objects.filter(pk=voucher_id if str(voucher_id).isdigit() else 0, user=request.user,
-                                             used_by__isnull=True).select_related("plan").first()
+                                             used_by__isnull=True, used_at__isnull=True).select_related("plan").first()
         if voucher is None:
             messages.error(request, "این اعتبار پیدا نشد یا قبلاً استفاده شده است.")
             return redirect("databases:dashboard")
