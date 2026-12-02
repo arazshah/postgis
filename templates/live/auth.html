@@ -1,1 +1,86 @@
-{% load static %}<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ورود | PostGIS Live</title><link rel="stylesheet" href="{% static 'css/app.css' %}"><link rel="stylesheet" href="{% static 'live/live.css' %}"></head><body><main class="wrap narrow page" data-live-auth><h1 dir="ltr">PostGIS Live</h1><p>با همان حساب وارد فضای کاری خود شوید. این نشست مستقل از ورود معمول سایت است.</p><nav aria-label="روش ورود"><a href="{% url 'live:auth' 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">کد موبایل</a> · <a href="{% url 'live:auth' 'password' %}{% if next %}?next={{ next|urlencode }}{% endif %}">ایمیل و رمز</a> · <a href="{% url 'live:auth' 'signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">ثبت‌نام</a></nav>{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}{% if invalid %}<p role="alert">پیوند معتبر نیست یا منقضی شده است.</p>{% elif sent %}<p role="status">اگر حسابی با این ایمیل وجود داشته باشد پیوند بازیابی ارسال می‌شود.</p>{% else %}<form method="post" novalidate>{% csrf_token %}{{ form.as_p }}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}<button class="btn" type="submit">{% if auth_step == 'verify' and new_user %}ساخت حساب و ورود{% else %}ادامه{% endif %}</button></form>{% endif %}{% if auth_step == 'verify' %}<form method="post" action="{% url 'live:auth' 'resend' %}">{% csrf_token %}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}<button type="submit">ارسال دوبارهٔ کد</button></form>{% endif %}<p><a href="{% url 'live:auth' 'forgot' %}{% if next %}?next={{ next|urlencode }}{% endif %}">رمز را فراموش کرده‌ام</a></p></main></body></html>
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>حساب کاربری | PostGIS Live</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'live/fonts.css' %}">
+  <link rel="stylesheet" href="{% static 'live/live.css' %}">
+</head>
+<body class="live-auth-page">
+  <div class="la-shell">
+    <aside class="la-hero" aria-label="معرفی PostGIS Live">
+      <div class="la-brand" dir="ltr"><img src="{% static 'img/favicon.svg' %}" alt="" width="42" height="42"><span>PostGIS <b>Live</b></span></div>
+      <div class="la-hero-content">
+        <span class="la-kicker"><span></span> محیط حرفه‌ای GIS ابری</span>
+        <h2>از داده‌های مکانی<br>تا تصمیم‌های هوشمند.</h2>
+        <p>نقشه بسازید، داده‌ها را تحلیل کنید و پروژه‌های مکانی خود را در یک محیط یکپارچه مدیریت کنید.</p>
+        <div class="la-map" aria-hidden="true">
+          <svg viewBox="0 0 640 280" preserveAspectRatio="xMidYMid slice">
+            <defs><pattern id="la-grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#5d9c94" stroke-opacity=".22"/></pattern></defs>
+            <rect width="640" height="280" fill="#123d40"/><rect width="640" height="280" fill="url(#la-grid)"/>
+            <g fill="none" stroke="#3a7973" stroke-width="1.5"><path d="M-30 170Q75 10 205 100T440 80T680 40M-30 190Q80 28 213 120T449 99T680 57M-30 210Q85 48 220 140T459 120T680 75M-30 230Q90 68 228 160T470 140T680 96M-30 250Q100 88 236 180T480 160T680 118M-30 270Q107 108 245 200T494 180T680 140M-30 290Q114 128 252 220T507 200T680 164"/><path d="M45 -20Q10 80 125 155T230 310M64 -20Q30 80 145 155T250 310M84 -20Q50 80 165 155T270 310M104 -20Q70 80 185 155T290 310"/></g>
+            <path d="M224 48L357 25 473 95 450 196 310 242 192 155Z" fill="#4bc4a9" fill-opacity=".13" stroke="#77e1c9" stroke-width="2" stroke-dasharray="6 5"/>
+            <path d="M180 199L260 132 345 160 410 72 500 116" fill="none" stroke="#f5cb75" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <g fill="#f5cb75" stroke="#123d40" stroke-width="3"><circle cx="180" cy="199" r="6"/><circle cx="260" cy="132" r="6"/><circle cx="345" cy="160" r="6"/><circle cx="410" cy="72" r="6"/><circle cx="500" cy="116" r="6"/></g>
+            <g fill="none" stroke="#83e3d0" stroke-width="1.5"><circle cx="345" cy="160" r="28"/><circle cx="345" cy="160" r="48" stroke-opacity=".4"/></g>
+          </svg>
+          <span class="la-map-tag" dir="ltr">● &nbsp; Spatial workspace</span><span class="la-map-coordinate" dir="ltr">EPSG:4326</span>
+        </div>
+        <div class="la-features"><span>تحلیل مکانی</span><span>مدیریت لایه‌ها</span><span>GeoAI</span></div>
+      </div>
+      <p class="la-hero-footer">قدرت PostGIS، در مرورگر شما.</p>
+    </aside>
+    <section class="la-side">
+      <div class="la-top"><a href="https://postgis.ir/">وب‌سایت اصلی ↗</a><span dir="ltr">CLOUD GIS</span></div>
+      <main class="la-card" data-live-auth>
+        <div class="la-card-brand" dir="ltr"><img src="{% static 'img/favicon.svg' %}" alt="" width="34" height="34"><span>PostGIS <b>Live</b></span></div>
+        {% if auth_step == 'signup' %}<h1>حساب خود را بسازید</h1><p class="la-intro">برای شروع کار با فضای GIS ابری ثبت‌نام کنید.</p>
+        {% elif auth_step == 'verify' %}<h1>تأیید شماره موبایل</h1><p class="la-intro">کد ارسال‌شده به شماره <b dir="ltr">{{ phone }}</b> را وارد کنید.</p>
+        {% elif auth_step == 'forgot' %}<h1>بازیابی رمز عبور</h1><p class="la-intro">ایمیل حساب خود را وارد کنید تا پیوند بازیابی ارسال شود.</p>
+        {% elif auth_step == 'reset' %}<h1>انتخاب رمز عبور جدید</h1><p class="la-intro">یک رمز عبور جدید برای حساب خود انتخاب کنید.</p>
+        {% else %}<h1>به Live خوش آمدید</h1><p class="la-intro">با حساب PostGIS خود وارد فضای کاری‌تان شوید.</p>{% endif %}
+        {% if auth_step == 'login' or auth_step == 'password' %}
+          <nav class="la-methods" aria-label="روش ورود">
+            <a {% if auth_step == 'login' %}aria-current="page"{% endif %} href="{% url 'live:auth' 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">ورود با موبایل</a>
+            <a {% if auth_step == 'password' %}aria-current="page"{% endif %} href="{% url 'live:auth' 'password' %}{% if next %}?next={{ next|urlencode }}{% endif %}">ایمیل و رمز عبور</a>
+          </nav>
+        {% endif %}
+        {% for message in messages %}<p class="la-message la-message-{{ message.tags }}" role="{% if 'error' in message.tags %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
+        {% if invalid %}<p class="la-message la-message-error" role="alert">پیوند معتبر نیست یا منقضی شده است.</p><a class="la-submit" href="{% url 'live:auth' 'forgot' %}">درخواست پیوند جدید</a>
+        {% elif sent %}<p class="la-message" role="status">اگر حسابی با این ایمیل وجود داشته باشد پیوند بازیابی ارسال می‌شود. پوشه هرزنامه را نیز بررسی کنید.</p>
+        {% else %}
+          <form method="post" class="la-form" novalidate>
+            {% csrf_token %}
+            {% for hidden in form.hidden_fields %}{{ hidden }}{% for error in hidden.errors %}<p class="la-message la-message-error" role="alert">{{ error }}</p>{% endfor %}{% endfor %}
+            {% if form.non_field_errors %}<div class="la-message la-message-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+            {% for field in form.visible_fields %}
+              <div class="la-field{% if field.field.widget.input_type == 'checkbox' %} la-check{% endif %}">
+                {% if field.field.widget.input_type == 'checkbox' %}<label for="{{ field.id_for_label }}">{{ field }} <span>{{ field.label }}</span></label>
+                {% else %}{{ field.label_tag }}<div class="la-input-wrap">{{ field }}{% if field.field.widget.input_type == 'password' %}<button type="button" class="la-toggle" data-password-toggle aria-controls="{{ field.id_for_label }}" aria-pressed="false">نمایش</button>{% endif %}</div>{% endif %}
+                {% if field.help_text %}<div class="la-help" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+                {% if field.errors %}<div class="la-field-error" role="alert">{{ field.errors }}</div>{% endif %}
+              </div>
+            {% endfor %}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            {% if auth_step == 'password' %}<a class="la-forgot" href="{% url 'live:auth' 'forgot' %}{% if next %}?next={{ next|urlencode }}{% endif %}">رمز را فراموش کرده‌ام</a>{% endif %}
+            <button type="submit" class="la-submit">{% if auth_step == 'verify' and new_user %}ساخت حساب و ورود{% elif auth_step == 'verify' or auth_step == 'password' %}ورود به Live{% elif auth_step == 'signup' %}ایجاد حساب کاربری{% elif auth_step == 'forgot' %}ارسال پیوند بازیابی{% elif auth_step == 'reset' %}ذخیره رمز جدید{% else %}دریافت کد ورود{% endif %}<span aria-hidden="true">←</span></button>
+          </form>
+        {% endif %}
+        {% if auth_step == 'verify' %}
+          <form class="la-resend" method="post" action="{% url 'live:auth' 'resend' %}">{% csrf_token %}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}<button type="submit">ارسال دوبارهٔ کد</button><a href="{% url 'live:auth' 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">تغییر شماره</a></form>
+        {% endif %}
+        <div class="la-bottom">
+          {% if auth_step == 'login' or auth_step == 'password' %}حساب کاربری ندارید؟ <a href="{% url 'live:auth' 'signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">ثبت‌نام کنید</a>
+          {% else %}<a href="{% url 'live:auth' 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">بازگشت به ورود</a>{% endif %}
+        </div>
+      </main>
+      <div class="la-footnote">PostGIS Live <span>·</span> فضای کاری مکانی شما</div>
+    </section>
+  </div>
+  <script src="{% static 'live/auth.js' %}" defer></script>
+</body>
+</html>

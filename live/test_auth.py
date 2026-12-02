@@ -31,6 +31,23 @@ class DirectLiveAuthTests(TestCase):
         self.assertContains(response, 'PostGIS Live')
         self.assertTemplateUsed(response, 'live/auth.html')
 
+    def test_auth_layout_uses_local_assets_and_keeps_shared_form_contract(self):
+        response = self.live.get('/live/auth/password/?next=/live/12/34/', secure=True)
+        self.assertContains(response, 'data-live-auth')
+        self.assertContains(response, 'live/fonts.css')
+        self.assertContains(response, 'live/auth.js')
+        self.assertContains(response, 'data-password-toggle')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertContains(response, 'name="website"')
+        self.assertContains(response, 'name="next" value="/live/12/34/"')
+        self.assertContains(response, 'aria-current="page"')
+
+    def test_signup_layout_keeps_checkbox_and_field_errors(self):
+        response = self.live.post('/live/auth/signup/', {'email': 'not-an-email'}, secure=True)
+        self.assertContains(response, 'name="accept_terms"')
+        self.assertContains(response, 'type="checkbox"')
+        self.assertContains(response, 'la-field-error')
+
     def test_main_login_template_unchanged(self):
         response = Client(HTTP_HOST='postgis.ir').get(reverse('accounts:login_password'), secure=True)
         self.assertTemplateUsed(response, 'accounts/login_password.html')

@@ -18,5 +18,16 @@
   }
   showError(error){let el=this.body.querySelector('[data-auth-error]');if(!el){el=document.createElement('p');el.dataset.authError='';el.setAttribute('role','alert');this.body.prepend(el);}el.textContent=error.message;}
  }
- root.LiveAuth=LiveAuth;if(typeof module!=='undefined')module.exports={authURL};
+ function togglePassword(button){
+  const form=button.closest('form'),id=button.getAttribute('aria-controls');
+  const field=form&&Array.from(form.elements).find(el=>el.id===id);
+  if(!field||!['password','text'].includes(field.type))return;
+  const show=field.type==='password';field.type=show?'text':'password';
+  button.setAttribute('aria-pressed',String(show));button.textContent=show?'پنهان':'نمایش';
+ }
+ if(typeof document!=='undefined')document.addEventListener('click',event=>{
+  const button=event.target.closest?.('[data-password-toggle]');
+  if(button)togglePassword(button);
+ });
+ root.LiveAuth=LiveAuth;if(typeof module!=='undefined')module.exports={authURL,togglePassword};
 })(typeof window!=='undefined'?window:globalThis);
