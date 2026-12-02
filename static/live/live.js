@@ -7,7 +7,46 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let layers = cfg.layers.slice(), selected = layers[0], page = 1, active = 'نقشه';
   const toolCategories=$('toolCategories')?read('toolCategories'):[];
-  let tableDialog;
+  let tableDialog, editMode=null, editDeadline=0, editTimer=null, editBusy=false;
+  const isEditing=()=>!!editMode&&Date.now()<editDeadline;
+  function clearEditMode(){editMode=null;editDeadline=0;clearInterval(editTimer);editTimer=null;}
+  function startEditClock(config,ttl){
+    editMode=config;editDeadline=Date.now()+ttl*1000;
+    clearInterval(editTimer);
+    editTimer=setInterval(()=>{
+      if(!isEditing()){clearEditMode();refreshTable();return;}
+      const label=$('liveEditClock');if(label)label.textContent=Math.ceil((editDeadline-Date.now())/60000)+' دقیقه باقی‌مانده';
+    },1000);
+  }
+  async function stopEditing(){
+    if(editBusy)return false;
+    if(!editMode)return true;
+    editBusy=true;
+    try{const r=await request(editMode.urls.mode,{on:false});if(!r.ok)throw Error(r.error);clearEditMode();return true;}
+    catch(error){editNotice(error.message);return false;}
+    finally{editBusy=false;}
+  }
+  function editNotice(message){
+    note(message);
+    if(!tableDialog?.open)return;
+    const content=tableDialog.liveFrame.body;
+    let status=content.querySelector('.live-edit-notice');
+    if(!status){status=document.createElement('p');status.className='live-edit-notice';status.setAttribute('role','status');content.prepend(status);}
+    status.textContent=message;
+  }
+  async function closeTable(){
+    if(editBusy)return;
+    if(await stopEditing())tableDialog.close();
+  }
+  async function applyEdit(config,change){
+    if(!isEditing())throw Error('حالت ویرایش خاموش یا منقضی شده است.');
+    const check=await request(config.urls.apply,{changes:[change],dry_run:true});
+    if(!check.ok)throw Error(check.results?.find(item=>item.status!=='ok')?.message||check.error||'اعتبارسنجی ناموفق بود.');
+    const result=await request(config.urls.apply,{changes:[change]});
+    if(!result.ok)throw Error(result.results?.find(item=>item.status!=='ok')?.message||result.error||'ذخیره انجام نشد.');
+    startEditClock(config,config.ttl);
+    return result;
+  }
   const refreshTable=()=>{if(tableDialog?.open)loadTable();};
   const state = new LiveState();
   const resultState = new LiveResults();
@@ -180,28 +219,49 @@
   }
   let saving=false;
   async function save(){if(!editable||saving)return;saving=true;$('save').disabled=true;const revision=state.revision;$('saveState').textContent='در حال ذخیره…';try{await request(links.save,{title:$('title').value,description:read('description'),is_public:app.dataset.public==='1',basemap:cfg.basemapKind,view:gm.getView(),layers:layers.map(l=>({id:l.id,title:l.title,visible:l.visible,style:l.style}))});state.markSaved(revision);$('saveState').textContent=state.dirty?'ذخیره‌نشده':'ذخیره شد';note('پروژه ذخیره شد.');}catch(e){$('saveState').textContent='ذخیره ناموفق؛ دوباره تلاش کنید';note(e.message)}finally{saving=false;$('save').disabled=!editable}}
-  async function editAttribute(config, key) {
+  async function editAttribute(config, key, operation='update') {
+    if(editBusy)return;
+    editBusy=true;
     const trigger = document.activeElement;
     try {
-      if (!config.active) {
-        await request(config.urls.mode, {on:true});
-        config.active = true;
+      if (!isEditing()) throw Error('ابتدا حالت ویرایش را روشن کنید.');
+      const inserting=operation==='insert';
+      const row=inserting?{values:{},geometry:Object.fromEntries((config.geometry||[]).filter(g=>g.srid).map(g=>[g.column,{wkt:null,srid:g.srid}]))}:
+        await request(config.urls.row + '?' + new URLSearchParams({pk:JSON.stringify(key.pk),geometry:"1"}));
+      if(operation==='delete'){
+        if(!confirm('این عارضه از جدول اصلی حذف می‌شود. از حذف این سطر مطمئن هستید؟'))return;
+        editBusy=true;
+        try{await applyEdit(config,{op:'delete',pk:key.pk,v:row.v});note('سطر حذف شد.');refreshTable();}
+        finally{editBusy=false;}
+        return;
       }
-      const row = await request(config.urls.row + '?' + new URLSearchParams({pk:JSON.stringify(key.pk),geometry:"1"}));
       const dialog = document.createElement('dialog');
       dialog.setAttribute('aria-label', 'ویرایش مشخصات سطر');
       const form = document.createElement('form');
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
       const fields = config.columns.filter(column => column.writable && !column.spatial);
+      const attributeInputs=[];
       for (const column of fields) {
         const label = document.createElement('label');
         label.textContent = column.name;
         const input = document.createElement('input');
         input.name = column.name;
         input.value = row.values[column.name] ?? '';
+        if(inserting&&column.not_null&&!column.default&&!column.identity)input.required=true;
+        if(inserting&&column.default)input.placeholder='پیش‌فرض پایگاه داده';
         input.dir = 'auto';
         label.append(input);
+        const hint=document.createElement('small');hint.textContent=column.type+(column.not_null?' · الزامی':'');label.append(hint);
+        let nullValue=null;
+        if(!column.not_null&&!column.pk){
+          const nullLabel=document.createElement('span');nullLabel.className='live-null-control';
+          nullValue=document.createElement('input');nullValue.type='checkbox';nullValue.checked=!inserting&&row.values[column.name]===null;
+          nullValue.setAttribute('aria-label','مقدار NULL برای '+column.name);
+          input.disabled=nullValue.checked;nullValue.onchange=()=>input.disabled=nullValue.checked;
+          nullLabel.append(nullValue,document.createTextNode(' NULL'));label.append(nullLabel);
+        }
+        attributeInputs.push({column,input,nullValue});
         form.append(label);
       }
       const geometry = [];
@@ -230,14 +290,23 @@
           draw.type = 'button';
         }
       }
-      const save = button('ذخیرهٔ سطر', () => {}, form);
+      const save = button(inserting?'افزودن سطر':'ذخیرهٔ سطر', () => {}, form);
+      let committed=false, savingRow=false;
+      const valuesForSave=()=>Object.fromEntries(attributeInputs.flatMap(({column,input,nullValue})=>{
+        const value=nullValue?.checked?null:input.value;
+        if(inserting)return value!==''?[[column.name,value]]:[];
+        return value!==row.values[column.name]?[[column.name,value]]:[];
+      }));
+      const changed=()=>Object.keys(valuesForSave()).length>0||geometry.some(({input,value})=>input.value.trim()!==(value.wkt??''));
+      const canClose=()=>!savingRow&&(committed||!changed()||confirm('تغییرات ذخیره نشده است. کنار گذاشته شود؟'));
+      const dismiss=()=>{if(canClose())dialog.close();};
       save.type = 'submit';
-      const cancel = button('انصراف', () => dialog.close(), dialog);
+      const cancel = button('انصراف', dismiss, dialog);
       cancel.type = 'button';
       dialog.prepend(form, status);
       form.onsubmit = async event => {
         event.preventDefault();
-        const values = Object.fromEntries([...new FormData(form)].filter(([name,value]) => value !== (row.values[name] ?? '')));
+        const values = valuesForSave();
         const spatialChanges = geometry.filter(({input,value}) => input.value.trim() !== (value.wkt ?? ''));
         if (spatialChanges.length > 1) {
           status.textContent = 'در هر ذخیره فقط یک ستون هندسه را تغییر دهید.';
@@ -247,29 +316,33 @@
         const geom = change ? (change.input.value.trim()
           ? {column:change.column,wkt:change.input.value.trim(),srid:change.srid}
           : {column:change.column,null:true}) : undefined;
-        if (!Object.keys(values).length && !geom) { dialog.close(); return; }
-        save.disabled = true;
+        if (!inserting&&!Object.keys(values).length && !geom) { committed=true;dialog.close(); return; }
+        save.disabled = true; savingRow=true;editBusy=true;
+        status.textContent='در حال اعتبارسنجی و ذخیره…';
         try {
-          const result = await request(config.urls.apply, {changes:[{op:'update',pk:key.pk,v:row.v,values,geom}]});
-          if (!result.ok) throw Error(result.results?.find(item => item.error)?.error || result.error);
-          dialog.close();
+          const change=inserting?{op:'insert',values,geom}:{op:'update',pk:key.pk,v:row.v,values,geom};
+          await applyEdit(config,change);
+          committed=true;dialog.close();
           note('سطر ذخیره شد.');
           refreshTable();
         } catch (error) {
           status.textContent = error.message;
         } finally {
-          save.disabled = false;
+          save.disabled = false;savingRow=false;editBusy=false;
         }
       };
       dialog.addEventListener('close', () => { dialog.remove(); trigger?.focus(); }, {once:true});
       document.body.append(dialog);
-      const frame=LiveDialogs.standardize(dialog,{title:'ویرایش عارضه',glyph:'edit'});
+      const frame=LiveDialogs.standardize(dialog,{title:inserting?'افزودن عارضه':'ویرایش عارضه',subtitle:config.table,glyph:'edit'});
+      frame.exit.onclick=dismiss;
+      dialog.addEventListener('cancel',e=>{if(!canClose())e.preventDefault();});
+      dialog.classList.add('live-edit-dialog');
       LiveDialogs.formActions(frame,form);
       frame.footer.prepend(cancel);
       dialog.showModal();
     } catch (error) {
-      note(error.message);
-    }
+      editNotice(error.message);
+    } finally {editBusy=false;}
   }
   function showTable(){
     if(!tableDialog){
@@ -277,7 +350,9 @@
       tableDialog.className='live-table-dialog';
       const content=document.createElement('div');content.id='tableResults';
       tableDialog.append(content);
-      LiveDialogs.prepare(tableDialog,{title:'جدول توصیفی',glyph:'table',size:'wide'});
+      const frame=LiveDialogs.prepare(tableDialog,{title:'جدول توصیفی',glyph:'table',size:'wide'});
+      frame.exit.onclick=closeTable;
+      tableDialog.addEventListener('cancel',e=>{e.preventDefault();closeTable();});
       document.body.append(tableDialog);
       tableDialog.addEventListener('close',()=>resultState.beginTable());
     }
@@ -290,6 +365,8 @@
   async function loadTable(){
     const generation=resultState.beginTable(), l=selected;
     const frame=tableDialog.liveFrame, content=$('tableResults');
+    frame.body.querySelector('.live-edit-toolbar')?.remove();
+    frame.body.querySelector('.live-edit-notice')?.remove();
     frame.description.textContent=l?.title||'';
     frame.description.hidden=!l;
     LiveDialogs.actions(frame,[]);
@@ -309,10 +386,48 @@
       next.onclick=()=>{page=d.page+1;loadTable();};
       const status=document.createElement('span');status.textContent='صفحه '+d.page+' از '+d.pages;status.className='live-table-page';
       LiveDialogs.actions(frame,[previous,status,next]);
-      if(d.edit?.capable&&(d.edit.geometry?.some(g=>g.srid)||d.edit.columns.some(c=>c.writable&&!c.spatial))){
-        const head=content.querySelector('thead tr');const cell=document.createElement('th');cell.textContent='عملیات';head.append(cell);
-        content.querySelectorAll('tbody tr').forEach((row,index)=>{if(d.keys?.[index])button('ویرایش سطر',()=>editAttribute(d.edit,d.keys[index]),row.insertCell());});
+      const config=d.edit;
+      const bar=document.createElement('div');bar.className='live-edit-toolbar';
+      const indicator=document.createElement('span');indicator.className='live-edit-indicator';
+      if(editMode&&!config?.active)clearEditMode();
+      const unlocked=isEditing()&&config?.active;
+      indicator.textContent=unlocked?'حالت ویرایش فعال':'حالت محافظت‌شده · فقط خواندن';
+      indicator.classList.toggle('on',!!unlocked);
+      bar.append(indicator);
+      if(config?.capable){
+        if(unlocked){
+          const clock=document.createElement('small');clock.id='liveEditClock';clock.textContent=Math.ceil((editDeadline-Date.now())/60000)+' دقیقه باقی‌مانده';bar.append(clock);
+          button('افزودن عارضه',()=>editAttribute(config,null,'insert'),bar);
+          button('بازگردانی آخرین ذخیره',async()=>{
+            if(!isEditing()||!config.last||!confirm('آخرین ذخیره این جدول بازگردانده شود؟'))return;
+            editBusy=true;
+            try{const r=await request(config.urls.undo,{batch:config.last.id});if(!r.ok)throw Error(r.error);note('آخرین ذخیره بازگردانده شد.');refreshTable();}
+            catch(error){editNotice(error.message);}
+            finally{editBusy=false;}
+          },bar,!config.last);
+          button('پایان ویرایش و قفل',async()=>{if(await stopEditing())loadTable();},bar);
+          const head=content.querySelector('thead tr');const cell=document.createElement('th');cell.textContent='عملیات';head.append(cell);
+          content.querySelectorAll('tbody tr').forEach((row,index)=>{
+            if(!d.keys?.[index])return;
+            const actions=row.insertCell();actions.className='live-edit-row-actions';
+            button('ویرایش',()=>editAttribute(config,d.keys[index]),actions);
+            button('حذف',()=>editAttribute(config,d.keys[index],'delete'),actions).classList.add('live-edit-danger');
+          });
+        }else{
+          const start=button('شروع ویرایش',async()=>{
+            if(editBusy)return;
+            if(!confirm('حالت ویرایش برای این فضای کار فعال می‌شود. تغییرات فقط پس از ذخیره اعمال خواهند شد. ادامه می‌دهید؟'))return;
+            start.disabled=true;editBusy=true;
+            try{const result=await request(config.urls.mode,{on:true});if(!result.ok)throw Error(result.error);startEditClock(config,result.ttl||config.ttl);loadTable();}
+            catch(error){editNotice(error.message);start.disabled=false;}
+            finally{editBusy=false;}
+          },bar);
+          start.classList.add('primary');
+        }
+      }else if(config?.reason){
+        const reason=document.createElement('small');reason.textContent=config.reason;bar.append(reason);
       }
+      frame.body.prepend(bar);
     }catch(error){if(tableDialog.open&&generation===resultState.generation)content.textContent=error.message;}
   }
   function iconFor(name){const span=document.createElement('span');span.innerHTML=StudioUI.icon(name);return span;}

@@ -1,4 +1,5 @@
 """مدیریت REST API و فرم‌های میدانی یک پایگاه داده (مالک و ویرایشگرها)."""
+from django.conf import settings
 from django.contrib import messages
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -93,6 +94,8 @@ def manage(request, pk):
             form_cols[a.pk] = []
             pk_of[a.pk] = "id"
     base = request.build_absolute_uri("/")[:-1]
+    if in_live and settings.LIVE_SSO_ENABLED:
+        base = settings.LIVE_MAIN_ORIGIN
     context = {
         "db": db, "service": service, "rows": rows, "apis": list(api.values()), "form_cols": form_cols,
         "pk_of": pk_of, "n_active": len(api), "used": access.usage_today(db), "cap": db.plan.publish_daily_requests,
@@ -100,5 +103,6 @@ def manage(request, pk):
             api_table__service=service).select_related("api_table"),
      }
     if in_live:
+        rows.sort(key=lambda r: (r["t"].schema, r["t"].name))
         return JsonResponse({"html": render_to_string("live/workflows/rest.html", context, request=request)})
     return render(request, "restapi/manage.html", context)

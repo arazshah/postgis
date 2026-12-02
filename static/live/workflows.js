@@ -11,6 +11,9 @@
    dialog.append(body);
    const glyphs={'پرسش فارسی':'spark','ورود فایل':'upload','تصاویر ماهواره‌ای':'satellite','WMS / WFS':'globe','REST API':'code','برداشت میدانی':'point','بازارچه':'cube'};
    const frame=LiveDialogs.prepare(dialog,{title,glyph:glyphs[title]||'settings',size:'wide'});
+   let restController=null, restSelection=null;
+   frame.exit.onclick=()=>{if(!restController||restController.canLeave())dialog.close();};
+   dialog.addEventListener('cancel',e=>{if(restController&&!restController.canLeave())e.preventDefault();});
    document.body.append(dialog);
    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
    dialog.showModal();
@@ -29,17 +32,23 @@
       body.replaceChildren(...[...parsed.body.childNodes].map(n=>document.importNode(n,true)));
       for(const el of body.querySelectorAll('*'))for(const attr of [...el.attributes])if(attr.name.startsWith('on'))el.removeAttribute(attr.name);
       const forms=body.querySelectorAll('form');
+      const rest=body.querySelector('[data-live-rest]');
+      restController=null;
+      if(rest)restController=LiveRest.enhance(rest,frame,restSelection);
       for(const item of forms){
        item.onsubmit=async e=>{
         e.preventDefault();
+        if(restController&&!restController.confirmSubmit(item))return;
         const values=new FormData(item,e.submitter);
+        const restState=restController;
+        if(restState){restSelection=restState.key();restState.setBusy(true);}
         const enabled=[...item.elements].filter(button=>button.tagName==='BUTTON'&&!button.disabled);
         for(const button of enabled)button.disabled=true;
         try{await load(item.getAttribute('action')||safe,values);}
-        finally{for(const button of enabled)if(button.isConnected)button.disabled=false;}
+        finally{restState?.setBusy(false);for(const button of enabled)if(button.isConnected)button.disabled=false;}
        };
       }
-      LiveDialogs.formActions(frame,forms.length===1?forms[0]:null);
+      if(!rest)LiveDialogs.formActions(frame,forms.length===1?forms[0]:null);
       LiveDialogs.enhancePicker(body.querySelector('[data-live-layer-picker]'));
       for(const link of body.querySelectorAll('a[href]'))link.onclick=e=>{
        const destination=new URL(link.href,location.origin);

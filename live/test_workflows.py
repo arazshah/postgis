@@ -101,6 +101,25 @@ class WorkflowTests(BaseCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('REST', response.json()['html'])
 
+    def test_rest_workflow_groups_catalog_and_disables_unsafe_row_actions(self):
+        from types import SimpleNamespace
+
+        self.client.force_login(self.user)
+        tables = [
+            SimpleNamespace(schema='survey', name='points', qualified='survey.points', kind='r'),
+            SimpleNamespace(schema='public', name='roads', qualified='public.roads', kind='r'),
+        ]
+        with mock.patch('restapi.manage.tenantdb.catalog') as catalog:
+            catalog.return_value.tables.return_value = tables
+            catalog.return_value.single_pk_tables.return_value = {('public', 'roads')}
+            response = self.client.get(reverse('live:workflow_rest', args=[self.db.pk]))
+        self.assertEqual(response.status_code, 200)
+        html = response.json()['html']
+        self.assertIn('data-rest-select="public.roads"', html)
+        self.assertIn('data-rest-select="survey.points"', html)
+        self.assertIn('data-rest-panel="survey.points" data-has-pk="0"', html)
+        self.assertIn('data-rest-search', html)
+
     def test_ows_workflow_rejects_missing_upload(self):
         self.client.force_login(self.user)
         response = self.client.post(reverse('live:workflow_ows', args=[self.db.pk]))

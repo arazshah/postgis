@@ -1,18 +1,55 @@
-{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
-<p>REST API جدول‌ها</p>
-{% for row in rows %}
-<details>
-  <summary><bdi>{{ row.t.qualified }}</bdi></summary>
-  <form method="post">
-    {% csrf_token %}
-    <input type="hidden" name="action" value="save_table">
-    <input type="hidden" name="table" value="{{ row.t.qualified }}">
-    <label><input type="checkbox" name="enabled" {% if row.api %}checked{% endif %}> فعال</label>
-    <label><input type="checkbox" name="public_read" {% if row.api.public_read %}checked{% endif %}> خواندن عمومی</label>
-    <label><input type="checkbox" name="can_insert" {% if row.api.can_insert %}checked{% endif %}> ثبت</label>
-    <label><input type="checkbox" name="can_update" {% if row.api.can_update %}checked{% endif %} {% if not row.has_pk %}disabled{% endif %}> ویرایش</label>
-    <label><input type="checkbox" name="can_delete" {% if row.api.can_delete %}checked{% endif %} {% if not row.has_pk %}disabled{% endif %}> حذف</label>
-    <button type="submit">ذخیره تنظیمات</button>
-  </form>
-</details>
-{% empty %}<p>جدول قابل انتشار پیدا نشد.</p>{% endfor %}
+<section class="live-rest" data-live-rest>
+  <h3 class="live-rest-title">مدیریت REST API جدول‌ها</h3>
+  <div class="live-rest-stats">
+    <div><small>جدول‌های فعال</small><strong>{{ n_active }}</strong></div>
+    <div><small>کل جدول‌ها</small><strong>{{ rows|length }}</strong></div>
+    <div><small>درخواست‌های امروز</small><strong>{{ used }} / {{ cap }}</strong></div>
+  </div>
+  {% for message in messages %}<p class="live-rest-message" role="status">{{ message }}</p>{% endfor %}
+  <div class="live-rest-layout">
+    <aside class="live-rest-catalog" aria-label="جدول‌های پایگاه داده">
+      <label>جستجوی جدول<input type="search" data-rest-search placeholder="نام جدول یا Schema…" autocomplete="off"></label>
+      <label>وضعیت<select data-rest-filter><option value="all">همه جدول‌ها</option><option value="on">فعال</option><option value="off">غیرفعال</option><option value="public">عمومی</option><option value="write">دارای مجوز نوشتن</option></select></label>
+      <div class="live-rest-list">
+        {% regroup rows by t.schema as schemas %}
+        {% for schema in schemas %}
+          <details class="live-rest-group" open><summary><bdi>{{ schema.grouper }}</bdi><small>{{ schema.list|length }}</small></summary>
+            {% for row in schema.list %}
+              <button type="button" class="live-rest-item" data-rest-select="{{ row.t.qualified }}" data-status="{% if row.api %}on{% else %}off{% endif %}" data-public="{{ row.api.public_read|yesno:'1,0,0' }}" data-write="{% if row.api.can_insert or row.api.can_update or row.api.can_delete %}1{% else %}0{% endif %}"><bdi>{{ row.t.name }}</bdi><small class="{% if row.api %}on{% endif %}">{% if row.api %}فعال{% else %}غیرفعال{% endif %}</small></button>
+            {% endfor %}
+          </details>
+        {% endfor %}
+        <p data-rest-empty hidden>جدولی با این فیلتر پیدا نشد.</p>
+      </div>
+    </aside>
+    <div class="live-rest-settings">
+      {% for row in rows %}
+        <form method="post" data-rest-panel="{{ row.t.qualified }}" data-has-pk="{{ row.has_pk|yesno:'1,0' }}" hidden>
+          {% csrf_token %}
+          <input type="hidden" name="action" value="save_table">
+          <input type="hidden" name="table" value="{{ row.t.qualified }}">
+          <div class="live-rest-heading"><h3 dir="ltr">{{ row.t.qualified }}</h3><span class="live-rest-badge {% if row.api %}on{% endif %}">{% if row.api %}منتشر شده{% else %}منتشر نشده{% endif %}</span></div>
+          <label class="live-rest-switch"><input type="checkbox" name="enabled" {% if row.api %}checked{% endif %}><span><b>فعال کردن REST API</b><small>جدول در سرویس API در دسترس قرار می‌گیرد.</small></span></label>
+          <fieldset data-rest-permissions>
+            <legend>سطح دسترسی</legend>
+            <label class="live-rest-switch"><input type="checkbox" name="public_read" {% if row.api.public_read %}checked{% endif %}><span><b>خواندن عمومی</b><small>بدون کلید API؛ در حالت خاموش فقط اعضای مجاز یا کلید معتبر.</small></span></label>
+            <div class="live-rest-methods">
+              <label class="live-rest-switch"><input type="checkbox" name="can_insert" {% if row.api.can_insert %}checked{% endif %}><span><b>افزودن <code>POST</code></b><small>ثبت سطر جدید</small></span></label>
+              <label class="live-rest-switch"><input type="checkbox" name="can_update" {% if row.api.can_update %}checked{% endif %} {% if not row.has_pk %}disabled{% endif %}><span><b>ویرایش <code>PATCH</code></b><small>تغییر سطر موجود</small></span></label>
+              <label class="live-rest-switch"><input type="checkbox" name="can_delete" {% if row.api.can_delete %}checked{% endif %} {% if not row.has_pk %}disabled{% endif %}><span><b>حذف <code>DELETE</code></b><small>حذف سطر موجود</small></span></label>
+            </div>
+            {% if not row.has_pk %}<p class="live-rest-warning">ویرایش و حذف نیازمند کلید اصلی تک‌ستونی هستند.</p>{% endif %}
+            <p class="live-rest-hint">افزودن، ویرایش و حذف فقط با کلید API دارای مجوز نوشتن مجاز است.</p>
+          </fieldset>
+          <div class="live-rest-endpoint">
+            <label>نشانی API<input readonly dir="ltr" value="{{ base }}/rest/{{ service.slug }}/{{ row.t.qualified }}/"></label>
+            <button type="button" data-rest-copy>کپی نشانی</button>
+          </div>
+          <p data-rest-copy-status role="status"></p>
+          <button type="submit">ذخیره تنظیمات</button>
+        </form>
+      {% empty %}<p>جدول قابل انتشار پیدا نشد.</p>{% endfor %}
+      <p data-rest-placeholder>یک جدول را از فهرست انتخاب کنید.</p>
+    </div>
+  </div>
+</section>
