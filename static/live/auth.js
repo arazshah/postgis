@@ -3,7 +3,7 @@
  function authURL(value,origin){const url=new URL(value,origin);if(url.origin!==origin||!url.pathname.startsWith('/live/auth/'))throw Error('مسیر ورود معتبر نیست.');return url.href;}
  class LiveAuth {
   constructor({onSuccess,onError}){this.onSuccess=onSuccess;this.onError=onError;this.pending=null;}
-  open(){if(this.pending)return this.pending;const trigger=document.activeElement;this.dialog=document.createElement('dialog');this.dialog.className='live-auth-dialog';this.dialog.setAttribute('aria-label','ورود دوباره به Live');const close=document.createElement('button');close.type='button';close.textContent='بستن';close.onclick=()=>this.dialog.close();this.body=document.createElement('div');this.dialog.append(close,this.body);document.body.append(this.dialog);this.dialog.showModal();this.pending=new Promise(resolve=>{this.dialog.onclose=()=>{this.dialog.remove();this.pending=null;trigger?.focus();resolve();};});this.load('/live/auth/login/?next='+encodeURIComponent(location.pathname)).catch(e=>this.onError(e.message));return this.pending;}
+  open(){if(this.pending)return this.pending;const trigger=document.activeElement;this.dialog=document.createElement('dialog');this.dialog.className='live-auth-dialog';this.dialog.setAttribute('aria-label','ورود دوباره به Live');const close=document.createElement('button');close.type='button';close.textContent='بستن';close.onclick=()=>this.dialog.close();this.body=document.createElement('div');this.dialog.append(this.body);LiveDialogs.prepare(this.dialog,{title:'ورود دوباره به Live',glyph:'lock',size:'narrow'});document.body.append(this.dialog);this.dialog.showModal();this.pending=new Promise(resolve=>{this.dialog.onclose=()=>{this.dialog.remove();this.pending=null;trigger?.focus();resolve();};});this.load('/live/auth/login/?next='+encodeURIComponent(location.pathname)).catch(e=>this.onError(e.message));return this.pending;}
   async load(value,form){
    const url=authURL(value,location.origin),options={credentials:'same-origin',headers:{Accept:'text/html'}};
    if(form){options.method='POST';options.body=new FormData(form);}
@@ -18,5 +18,16 @@
   }
   showError(error){let el=this.body.querySelector('[data-auth-error]');if(!el){el=document.createElement('p');el.dataset.authError='';el.setAttribute('role','alert');this.body.prepend(el);}el.textContent=error.message;}
  }
- root.LiveAuth=LiveAuth;if(typeof module!=='undefined')module.exports={authURL};
+ function togglePassword(button){
+  const form=button.closest('form'),id=button.getAttribute('aria-controls');
+  const field=form&&Array.from(form.elements).find(el=>el.id===id);
+  if(!field||!['password','text'].includes(field.type))return;
+  const show=field.type==='password';field.type=show?'text':'password';
+  button.setAttribute('aria-pressed',String(show));button.textContent=show?'پنهان':'نمایش';
+ }
+ if(typeof document!=='undefined')document.addEventListener('click',event=>{
+  const button=event.target.closest?.('[data-password-toggle]');
+  if(button)togglePassword(button);
+ });
+ root.LiveAuth=LiveAuth;if(typeof module!=='undefined')module.exports={authURL,togglePassword};
 })(typeof window!=='undefined'?window:globalThis);

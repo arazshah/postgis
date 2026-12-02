@@ -1,1 +1,49 @@
-{% load static %}<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PostGIS Live</title><link rel="stylesheet" href="{% static 'live/fonts.css' %}"><link rel="stylesheet" href="{% static 'live/live.css' %}"></head><body><header class="live-top"><strong dir="ltr">PostGIS <em>Live</em></strong><a href="{{ main_dashboard }}">پنل پایگاه داده</a>{% if live_sso %}<form method="post" action="{% url 'live:leave' %}">{% csrf_token %}<button type="submit">خروج از Live</button></form>{% endif %}</header><main class="chooser"><h1>{% if db %}پروژه‌های {{ db.label }}{% else %}انتخاب فضای کاری{% endif %}</h1>{% for message in messages %}<p>{{ message }}</p>{% endfor %}{% if db %}<a href="{% url 'live:index' %}">تغییر فضای کار</a>{% if db.can_edit %}<form method="post">{% csrf_token %}<input name="title" placeholder="نام پروژه جدید" required maxlength="120"><button>ایجاد پروژه</button></form>{% endif %}{% for p in projects %}<a class="project" href="{% url 'live:studio' db.pk p.pk %}">{{ p.title }}<small>{{ p.updated_at }}</small></a>{% empty %}<p>هنوز پروژه‌ای وجود ندارد.</p>{% endfor %}{% else %}{% for d in databases %}<a class="project" href="{% url 'live:projects' d.pk %}">{{ d.label }}<small>{{ d.db_name }}</small></a>{% empty %}<p>فضای کاری فعال ندارید.</p>{% endfor %}{% endif %}</main></body></html>
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>فضای کاری | PostGIS Live</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'live/fonts.css' %}">
+  <link rel="stylesheet" href="{% static 'live/live.css' %}">
+</head>
+<body class="live-chooser-page">
+  <header class="live-top">
+    <strong dir="ltr"><img src="{% static 'img/favicon.svg' %}" width="28" height="28" alt="">PostGIS <em>Live</em></strong>
+    <div class="space"></div>
+    <a href="{{ main_dashboard }}">پنل پایگاه داده</a>
+    {% if live_sso %}<form method="post" action="{% url 'live:leave' %}">{% csrf_token %}<button type="submit">خروج از Live</button></form>{% endif %}
+  </header>
+  <main class="chooser live-chooser">
+    <header class="live-chooser-heading">
+      <div>
+        <h1>{% if db %}پروژه‌های {{ db.label }}{% else %}فضاهای کاری{% endif %}</h1>
+        <p>{% if db %}پروژه‌ای را برای ادامه کار روی نقشه انتخاب کنید.{% else %}پایگاه داده مکانی مورد نظر را انتخاب کنید.{% endif %}</p>
+      </div>
+      {% if db %}<a class="live-chooser-link" href="{% url 'live:index' %}">تغییر فضای کار</a>{% endif %}
+    </header>
+    {% for message in messages %}<p class="la-message" role="status">{{ message }}</p>{% endfor %}
+    <div class="live-chooser-bar">
+      <label class="live-chooser-search">جستجو<input id="workspaceSearch" type="search" placeholder="{% if db %}نام پروژه…{% else %}نام فضای کار…{% endif %}"></label>
+      {% if db and db.can_edit %}<form method="post">{% csrf_token %}<label class="live-chooser-search">پروژه جدید<input name="title" placeholder="نام پروژه جدید" required maxlength="120"></label><button class="primary" type="submit">ایجاد پروژه</button></form>{% endif %}
+    </div>
+    <div class="live-chooser-list" id="workspaceItems">
+      {% if db %}
+        {% for p in projects %}
+          <a class="project" href="{% url 'live:studio' db.pk p.pk %}"><span class="live-chooser-icon" data-icon="layers"></span><span><b>{{ p.title }}</b><small>{{ p.updated_at }}</small></span><span class="live-chooser-chevron" data-icon="back"></span></a>
+        {% empty %}<p>هنوز پروژه‌ای وجود ندارد.</p>{% endfor %}
+      {% else %}
+        {% for d in databases %}
+          <a class="project" href="{% url 'live:projects' d.pk %}"><span class="live-chooser-icon" data-icon="db"></span><span><b>{{ d.label }}</b><small dir="ltr">{{ d.db_name }}</small></span><span class="live-chooser-chevron" data-icon="back"></span></a>
+        {% empty %}<p>فضای کاری فعال ندارید.</p>{% endfor %}
+      {% endif %}
+    </div>
+    <p id="workspaceEmpty" hidden>موردی مطابق جستجو پیدا نشد.</p>
+  </main>
+  <script src="{% static 'js/studio-ui.js' %}"></script>
+  <script src="{% static 'live/index.js' %}"></script>
+</body>
+</html>

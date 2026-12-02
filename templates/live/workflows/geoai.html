@@ -1,13 +1,13 @@
-<form method="post">
+<form method="post" class="live-geoai-form">
   {% csrf_token %}
-  <label>پرسش مکانی<textarea name="question" rows="4" maxlength="2000" required></textarea></label>
-  <fieldset>
+  <label>پرسش مکانی<textarea name="question" rows="4" maxlength="2000" placeholder="مثلاً: چند مدرسه در حریم ۵۰۰ متری معابر اصلی قرار دارد؟" required></textarea></label>
+  <fieldset class="live-geoai-layers">
     <legend>لایه‌های ورودی (اختیاری)</legend>
-    {% for table in tables %}
+    <div data-live-layer-picker>{% for table in tables %}
     <label><input type="checkbox" name="layers" value="{{ table.qualified }}"> <bdi>{{ table.qualified }}</bdi></label>
-    {% empty %}<p>برای تحلیل، ابتدا یک جدول مکانی وارد کنید.</p>{% endfor %}
+    {% empty %}<p>برای تحلیل، ابتدا یک جدول مکانی وارد کنید.</p>{% endfor %}</div>
   </fieldset>
-  <label>نام جدول خروجی (اختیاری)<input name="output" dir="ltr" maxlength="63"></label>
+  <label>نام جدول خروجی (اختیاری)<input name="output" dir="ltr" maxlength="63" placeholder="analysis_result"></label>
   <label><input type="checkbox" name="share_values"> اجازهٔ ارسال نمونهٔ مقادیر به مدل زبانی</label>
   <button type="submit" {% if not tables %}disabled{% endif %}>ارسال پرسش</button>
 </form>
