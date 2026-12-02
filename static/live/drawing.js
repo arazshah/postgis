@@ -51,6 +51,8 @@
     dialog.append(status, canvas, controls);
     document.body.append(dialog);
     dialog.addEventListener('close', () => { map?.remove(); dialog.remove(); }, {once:true});
+    const frame=LiveDialogs.prepare(dialog,{title:'ترسیم هندسه',glyph:'polygon',size:'wide'});
+    LiveDialogs.actions(frame,[...controls.children]);
     dialog.showModal();
     try {
       map = GPMap.createMulti(canvas, {...config, view, legend:false, printable:false}).map;
