@@ -6,9 +6,12 @@
   const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let layers = cfg.layers.slice(), selected = layers[0], page = 1, active = 'نقشه';
+  const toolCategories=$('toolCategories')?read('toolCategories'):[];
+  let tableDialog;
+  const refreshTable=()=>{if(tableDialog?.open)loadTable();};
   const state = new LiveState();
   const resultState = new LiveResults();
-  let resultTab="table";
+  let resultTab="jobs";
   const drawResults=()=>{ if(resultTab==="table") $("results").innerHTML=resultState.table; else {$("results").replaceChildren();for(const [id,job] of resultState.jobs){const row=document.createElement("p");row.textContent=`${job.title||"پردازش"} · ${job.status} · ${job.progress||0}% · ${job.message||""}`;$("results").append(row);if(job.status==="done"&&job.output)button("افزودن نتیجه به نقشه",()=>add(job.output.includes(".")?job.output:"public."+job.output),$("results"),!editable);}if(!resultState.jobs.size)$("results").textContent="هنوز پردازشی ثبت نشده است.";} };
   const markDirty = () => { if(!editable)return; state.markDirty(); $('saveState').textContent='ذخیره‌نشده'; };
   const client = new LiveClient({csrf});
@@ -35,7 +38,7 @@
   async function request(url, body) { try{return await client.request(url, body ? {method:'POST',body} : {});}catch(error){if(error.code==='auth_required')auth.open();throw error;} }
   const workspaceId=Number(app.dataset.table.match(/live\/(\d+)/)?.[1]);
   const workflows=new LiveWorkflows({workspace:workspaceId,request,onComplete:data=>{if(data.tables){tables.splice(0,tables.length,...data.tables);}if(data.layer){layers.unshift(data.layer);gm.setLayers(layers);renderLayers();}if(data.jobsChanged)showJobs();note(data.message||'عملیات انجام شد.');}});
-  function openLink(key){if(key==='qgis'){if(links.qgis){const a=document.createElement('a');a.href=links.qgis;a.download='';a.click();}return;}const url=links['workflow_'+key];if(url)workflows.open({import:'ورود فایل',data:'مدیریت داده',ai:'پرسش فارسی',satellite:'تصاویر ماهواره‌ای',publish:'انتشار',ows:'WMS / WFS',rest:'REST API',survey:'برداشت میدانی',plugins:'پلاگین‌ها'}[key]||'عملیات',url);else note('این جریان هنوز برای این فضای کار در دسترس نیست.');}
+  function openLink(key){if(key==='satellite'){openSatellite();return;}if(key==='qgis'){if(links.qgis){const a=document.createElement('a');a.href=links.qgis;a.download='';a.click();}return;}const url=links['workflow_'+key];if(url)workflows.open({import:'ورود فایل',data:'مدیریت داده',ai:'پرسش فارسی',satellite:'تصاویر ماهواره‌ای',publish:'انتشار',ows:'WMS / WFS',rest:'REST API',survey:'برداشت میدانی',plugins:'پلاگین‌ها'}[key]||'عملیات',url);else note('این جریان هنوز برای این فضای کار در دسترس نیست.');}
   function renderLayers() {
     const el=$('layers');el.replaceChildren();
     for(const l of layers.filter(l=>l.title.toLocaleLowerCase().includes($('search').value.toLocaleLowerCase()))){
@@ -43,11 +46,73 @@
       row.ondragstart=e=>e.dataTransfer.setData('text/plain',String(l.id));row.ondragover=e=>e.preventDefault();row.ondrop=e=>{e.preventDefault();const id=Number(e.dataTransfer.getData('text/plain')),from=layers.findIndex(x=>x.id===id),to=layers.indexOf(l);if(from<0||from===to||!editable)return;const [item]=layers.splice(from,1);layers.splice(to,0,item);gm.setLayers(layers);markDirty();renderLayers();};
       const check=document.createElement('input');check.type='checkbox';check.checked=l.visible;check.setAttribute('aria-label','نمایش '+l.title);check.onchange=()=>{l.visible=check.checked;gm.setVisible(l.key,l.visible);markDirty();};
       const sw=document.createElement('i');sw.className='swatch';sw.style.background=l.style.color;
-      const name=button(l.title,()=>{selected=l;page=1;renderLayers();showTable();},row);name.className='layer-name';name.title=l.title;name.setAttribute('aria-pressed',String(selected?.id===l.id));name.insertAdjacentHTML('afterbegin',StudioUI.icon(LiveLayers.geometryIcon(l.geomType)));name.ondblclick=()=>layerOptions(l);
+      const name=button(l.title,()=>{selected=l;page=1;renderLayers();refreshTable();},row);name.className='layer-name';name.title=l.title;name.setAttribute('aria-pressed',String(selected?.id===l.id));name.insertAdjacentHTML('afterbegin',StudioUI.icon(LiveLayers.geometryIcon(l.geomType)));name.ondblclick=()=>layerOptions(l);
       name.onkeydown=e=>{if(e.altKey&&['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();move(l,e.key==='ArrowUp'?-1:1);}};
-      row.prepend(check,sw);const more=button('',()=>layerOptions(l),row);more.innerHTML=StudioUI.icon('more');more.setAttribute('aria-label','گزینه‌های لایهٔ '+l.title);el.append(row);
+      row.prepend(check,sw);const more=button('',()=>layerMenu(l,more),row);more.innerHTML=StudioUI.icon('more');more.setAttribute('aria-label','گزینه‌های لایهٔ '+l.title);more.setAttribute('aria-haspopup','menu');more.dataset.menu='layer';
+      row.addEventListener('contextmenu',event=>{event.preventDefault();layerMenu(l,more,event);});
+      el.append(row);
     }
     if(!layers.length)el.textContent='هنوز لایه‌ای اضافه نشده است. از افزودن داده شروع کنید.';
+  }
+  function layerMenu(l,anchor,event){
+    selected=l;page=1;
+    document.querySelectorAll('#layers .layer').forEach(row=>row.classList.toggle('active',Number(row.dataset.layerId)===l.id));
+    const index=layers.indexOf(l);
+    const items=[
+      {icon:'target',label:'رفتن به محدودهٔ لایه',act:'zoom'},
+      {icon:'table',label:'جدول توصیفی',act:'table',disabled:!links.data},
+      {icon:l.visible?'eyeoff':'eye',label:l.visible?'پنهان کردن لایه':'نمایش لایه',act:'visibility'},
+      {sep:true},
+      {icon:'up',label:'انتقال به بالا',act:'up',disabled:!editable||index===0},
+      {icon:'down',label:'انتقال به پایین',act:'down',disabled:!editable||index===layers.length-1},
+      {icon:'edit',label:'تغییر نام نمایشی',act:'rename',disabled:!editable},
+      {icon:'copy',label:'کپی نام جدول',act:'copy'},
+      {icon:'settings',label:'ویژگی‌های لایه',act:'properties'},
+      {sep:true},
+      {icon:'trash',label:'حذف از پروژه',act:'remove',danger:true,disabled:!editable}
+    ];
+    const point=event?{getBoundingClientRect:()=>({right:event.clientX,top:event.clientY,bottom:event.clientY}),focus:()=>anchor.focus()}:anchor;
+    StudioUI.menu(point,items,act=>{
+      if(act==='zoom')gm.goToLayer(l.key);
+      if(act==='table')showTable();
+      if(act==='visibility'){l.visible=!l.visible;gm.setVisible(l.key,l.visible);markDirty();renderLayers();}
+      if(act==='up'||act==='down')move(l,act==='up'?-1:1);
+      if(act==='rename')renameLayer(l);
+      if(act==='copy')navigator.clipboard?.writeText((l.schema||'public')+'.'+(l.table_name||l.table)).then(()=>note('نام جدول کپی شد.')).catch(()=>note('کپی نام جدول ممکن نشد.'));
+      if(act==='properties')layerOptions(l);
+      if(act==='remove')removeLayer(l);
+    });
+  }
+  function renameLayer(l){
+    if(!editable)return;
+    const row=[...document.querySelectorAll('#layers .layer')].find(item=>Number(item.dataset.layerId)===l.id);
+    const name=row?.querySelector('.layer-name');
+    if(!name)return;
+    const input=document.createElement('input');
+    input.className='live-layer-rename';input.value=l.title;input.maxLength=120;
+    input.setAttribute('aria-label','نام نمایشی لایه');
+    name.replaceWith(input);input.focus();input.select();
+    let finished=false;
+    const finish=commit=>{
+      if(finished)return;finished=true;
+      const value=input.value.trim();
+      if(commit&&value&&value!==l.title){l.title=value;markDirty();}
+      renderLayers();
+    };
+    input.addEventListener('keydown',event=>{
+      if(event.key==='Enter'||event.key==='Escape'){event.preventDefault();finish(event.key==='Enter');}
+    });
+    input.addEventListener('blur',()=>finish(true));
+  }
+  async function removeLayer(l){
+    if(!editable||!links.remove||!confirm('لایه «'+l.title+'» فقط از پروژه حذف شود؟ جدول اصلی باقی می‌ماند.'))return;
+    try{
+      await request(links.remove.replace('/0/','/'+l.id+'/'),new FormData());
+      layers=layers.filter(x=>x.id!==l.id);
+      if(selected===l){selected=layers[0];page=1;}
+      gm.setLayers(layers);renderLayers();refreshTable();
+      note('لایه از پروژه حذف شد.');
+    }catch(error){note(error.message);}
   }
   async function layerOptions(l){
     if(links.source){try{const data=await request(links.source.replace('/0/','/'+l.id+'/'));Object.assign(l,{srid:data.source.srid,fields:data.source.fields,schema:data.source.schema,table_name:data.source.table,bbox:data.source.extent});}catch(error){note(error.message);}}
@@ -74,7 +139,7 @@
       wrap.append(input);if(['range','color'].includes(type)){updateValue();wrap.append(value);}body.append(wrap);
     };
     const tabs={
-      'عمومی':()=>{const label=document.createElement('label');label.textContent='نام نمایشی';const input=document.createElement('input');input.value=draft.title;input.maxLength=120;input.disabled=!editable;input.oninput=()=>draft.title=input.value;label.append(input);body.append(label);const actions=document.createElement('div');button('رفتن به لایه',()=>gm.goToLayer(l.key),actions);button('جدول توصیفی',()=>{showTable();dialog.close();},actions);button('انتقال به بالا',()=>move(l,-1),actions,!editable);button('انتقال به پایین',()=>move(l,1),actions,!editable);button('حذف از پروژه',async()=>{if(!confirm('فقط از پروژه حذف شود؟ دادهٔ اصلی حذف نمی‌شود.'))return;try{await request(links.remove.replace('/0/','/'+l.id+'/'),new FormData());layers=layers.filter(x=>x.id!==l.id);selected=layers[0];gm.setLayers(layers);renderLayers();showTable();dialog.close();}catch(e){note(e.message)}},actions,!editable);body.append(actions);},
+      'عمومی':()=>{const label=document.createElement('label');label.textContent='نام نمایشی';const input=document.createElement('input');input.value=draft.title;input.maxLength=120;input.disabled=!editable;input.oninput=()=>draft.title=input.value;label.append(input);body.append(label);},
       'نمایش و نمادگذاری':()=>{
         field('رنگ نماد','color','color');field('شفافیت','opacity','range',.05,1);
         if(/POINT|LINE/i.test(l.geomType))field(/LINE/i.test(l.geomType)?'اندازهٔ خط':'اندازهٔ نماد','size','number',1,40);
@@ -99,7 +164,7 @@
     frame.trigger=document.activeElement;draw('نمایش و نمادگذاری');dialog.showModal();
   }
   function move(l,d){if(!editable)return;layers=LiveLayers.reorderLayers(layers,l.id,d);gm.setLayers(layers);renderLayers();markDirty();}
-  async function add(key){if(!editable)return;try{const f=new FormData();f.set('t',key);const r=await request(links.add,f);const [schema,table]=key.split('.');if(!tables.some(t=>t.key===key)){const t={key,schema,table,geom_type:r.layer.geomType};tables.push(t);button(t.table,()=>add(t.key),$('catalog'),!editable).classList.add('catalog-item');}layers.unshift(r.layer);selected=r.layer;page=1;gm.setLayers(layers);renderLayers();gm.reveal(selected.key);note('لایه افزوده شد.');showTable();}catch(e){note(e.message)}}
+  async function add(key){if(!editable)return;try{const f=new FormData();f.set('t',key);const r=await request(links.add,f);const [schema,table]=key.split('.');if(!tables.some(t=>t.key===key)){const t={key,schema,table,geom_type:r.layer.geomType};tables.push(t);button(t.table,()=>add(t.key),$('catalog'),!editable).classList.add('catalog-item');}layers.unshift(r.layer);selected=r.layer;page=1;gm.setLayers(layers);renderLayers();gm.reveal(selected.key);note('لایه افزوده شد.');refreshTable();}catch(e){note(e.message)}}
   function catalog(){
     const dialog=$('addDialog'),list=$('addList'),picked=new Set();
     const updateCount=()=>{$('addSelected').textContent=picked.size?'افزودن '+picked.size+' لایه':'افزودن لایه‌های انتخاب‌شده';$('addSelected').disabled=!picked.size;};
@@ -189,7 +254,7 @@
           if (!result.ok) throw Error(result.results?.find(item => item.error)?.error || result.error);
           dialog.close();
           note('سطر ذخیره شد.');
-          showTable();
+          refreshTable();
         } catch (error) {
           status.textContent = error.message;
         } finally {
@@ -206,9 +271,109 @@
       note(error.message);
     }
   }
-  async function showTable(){resultTab="table";const generation=resultState.beginTable();const l=selected;if(!l){$('results').textContent='لایه‌ای انتخاب نشده است.';return;} if(!links.data){$('results').textContent='مجوز جدول در دسترس نیست.';return;}try{const t=tables.find(t=>(t.schema==='public'?t.table:t.key)===l.table);if(!t){$('results').textContent='جدول در کاتالوگ پیدا نشد.';return;}const d=await request(app.dataset.table+'?'+new URLSearchParams({schema:t.schema,table:t.table,page}));if(selected!==l||generation!==resultState.generation)return; const markup=`<div><button id="prev">قبلی</button> صفحه ${d.page} از ${d.pages} <button id="next">بعدی</button></div><table><thead><tr>${d.columns.map(c=>`<th>${esc(c.name)}</th>`).join('')}</tr></thead><tbody>${d.rows.map(row=>`<tr>${row.map(v=>`<td><span class="live-cell" title="${esc(v)}">${esc(v)}</span></td>`).join('')}</tr>`).join('')}</tbody></table>`;resultState.acceptTable(generation,markup);if(resultTab!=="table")return;drawResults();$('prev').disabled=page<=1;$('next').disabled=page>=d.pages;$('prev').onclick=()=>{page--;showTable()};$('next').onclick=()=>{page++;showTable()};if(d.edit?.capable&&(d.edit.geometry?.some(g=>g.srid)||d.edit.columns.some(c=>c.writable&&!c.spatial))){const head=$('results').querySelector('thead tr');const cell=document.createElement('th');cell.textContent='عملیات';head.append(cell);$('results').querySelectorAll('tbody tr').forEach((row,index)=>{if(d.keys[index])button('ویرایش سطر',()=>editAttribute(d.edit,d.keys[index]),row.insertCell());});}}catch(e){$('results').textContent=e.message}}
+  function showTable(){
+    if(!tableDialog){
+      tableDialog=document.createElement('dialog');
+      tableDialog.className='live-table-dialog';
+      const content=document.createElement('div');content.id='tableResults';
+      tableDialog.append(content);
+      LiveDialogs.prepare(tableDialog,{title:'جدول توصیفی',glyph:'table',size:'wide'});
+      document.body.append(tableDialog);
+      tableDialog.addEventListener('close',()=>resultState.beginTable());
+    }
+    const frame=tableDialog.liveFrame;
+    frame.description.textContent=selected?.title||'';
+    frame.description.hidden=!selected;
+    if(!tableDialog.open){frame.trigger=document.activeElement;tableDialog.showModal();}
+    loadTable();
+  }
+  async function loadTable(){
+    const generation=resultState.beginTable(), l=selected;
+    const frame=tableDialog.liveFrame, content=$('tableResults');
+    frame.description.textContent=l?.title||'';
+    frame.description.hidden=!l;
+    LiveDialogs.actions(frame,[]);
+    if(!l){content.textContent='لایه‌ای انتخاب نشده است.';return;}
+    if(!links.data){content.textContent='مجوز جدول در دسترس نیست.';return;}
+    content.textContent='در حال خواندن جدول…';
+    try{
+      const t=tables.find(t=>t.schema===(l.schema||'public')&&t.table===(l.table_name||l.table))||
+        tables.find(t=>(t.schema==='public'?t.table:t.key)===l.table);
+      if(!t){content.textContent='جدول در کاتالوگ پیدا نشد.';return;}
+      const d=await request(app.dataset.table+'?'+new URLSearchParams({schema:t.schema,table:t.table,page}));
+      if(!tableDialog.open||selected!==l||generation!==resultState.generation)return;
+      content.innerHTML=`<table><thead><tr>${d.columns.map(c=>`<th>${esc(c.name)}</th>`).join('')}</tr></thead><tbody>${d.rows.map(row=>`<tr>${row.map(v=>`<td><span class="live-cell" title="${esc(v)}">${esc(v)}</span></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      const previous=document.createElement('button');previous.type='button';previous.textContent='قبلی';previous.disabled=d.page<=1;
+      previous.onclick=()=>{page=d.page-1;loadTable();};
+      const next=document.createElement('button');next.type='button';next.textContent='بعدی';next.disabled=d.page>=d.pages;
+      next.onclick=()=>{page=d.page+1;loadTable();};
+      const status=document.createElement('span');status.textContent='صفحه '+d.page+' از '+d.pages;status.className='live-table-page';
+      LiveDialogs.actions(frame,[previous,status,next]);
+      if(d.edit?.capable&&(d.edit.geometry?.some(g=>g.srid)||d.edit.columns.some(c=>c.writable&&!c.spatial))){
+        const head=content.querySelector('thead tr');const cell=document.createElement('th');cell.textContent='عملیات';head.append(cell);
+        content.querySelectorAll('tbody tr').forEach((row,index)=>{if(d.keys?.[index])button('ویرایش سطر',()=>editAttribute(d.edit,d.keys[index]),row.insertCell());});
+      }
+    }catch(error){if(tableDialog.open&&generation===resultState.generation)content.textContent=error.message;}
+  }
   function iconFor(name){const span=document.createElement('span');span.innerHTML=StudioUI.icon(name);return span;}
-  function toolList(category){panel('جعبه ابزار تحلیل','<input id="toolSearch" placeholder="جستجوی ابزار"><div id="toolList" class="tool-list"></div>');const draw=()=>{const el=$('toolList');el.replaceChildren();tools.filter(t=>(!category||t.category===category)&&t.title.includes($('toolSearch').value)).forEach(t=>{const b=button(t.title,()=>toolForm(t),el);b.prepend(iconFor(t.icon||'settings'));b.title=t.description||t.title;});};$('toolSearch').oninput=draw;draw();}
+  function toolList(category){
+    const dock=$('toolPanel');
+    let toolbox=$('liveToolbox');
+    if(!toolbox){
+      toolbox=document.createElement('div');toolbox.id='liveToolbox';
+      toolbox.innerHTML='<input id="toolSearch" type="search" placeholder="جستجوی ابزار…" aria-label="جستجوی ابزار"><div id="toolTree"></div>';
+      dock.append(toolbox);
+    }
+    $('panelTitle').textContent='جعبه ابزار پردازش';
+    const search=$('toolSearch'), tree=$('toolTree');
+    const openGroups=new Set(category?[category]:[]);
+    function draw(){
+      const query=search.value.trim().toLocaleLowerCase();
+      const filtered=tools.filter(t=>(!query||[t.title,t.key,t.description].some(v=>String(v||'').toLocaleLowerCase().includes(query))));
+      const groups=new Map();
+      for(const meta of toolCategories)groups.set(meta.key,{...meta,items:[]});
+      for(const t of filtered){
+        if(!groups.has(t.category))groups.set(t.category,{key:t.category,title:t.category||'سایر ابزارها',icon:'settings',items:[]});
+        groups.get(t.category).items.push(t);
+      }
+      tree.replaceChildren();
+      for(const group of groups.values()){
+        if(!group.items.length)continue;
+        const details=document.createElement('details');details.className='live-tool-group';
+        details.open=!!query||openGroups.has(group.key);
+        const summary=document.createElement('summary');summary.append(iconFor('layers'),document.createTextNode(group.title));
+        const count=document.createElement('span');count.textContent=group.items.length;count.className='live-tool-count';summary.append(count);
+        details.append(summary);
+        const list=document.createElement('div');list.className='live-tool-children';
+        for(const t of group.items){
+          const item=button(t.title,()=>toolForm(t),list);item.prepend(iconFor(t.icon||'settings'));item.title=t.description||t.title;
+          const key=document.createElement('small');key.textContent=t.key;key.dir='ltr';item.append(key);
+        }
+        details.append(list);tree.append(details);
+        details.addEventListener('toggle',()=>{if(!query){if(details.open)openGroups.add(group.key);else openGroups.delete(group.key);}});
+      }
+      if(!tree.children.length)tree.textContent='ابزاری مطابق جستجو پیدا نشد.';
+    }
+    search.value='';search.oninput=draw;draw();
+    LivePanels.open(dock,document.activeElement);search.focus();
+  }
+  function openSatellite(){
+    if(!links.satellite_studio){note('تصاویر ماهواره‌ای برای این فضای کار در دسترس نیست.');return;}
+    const url=new URL(links.satellite_studio,location.origin);
+    const bounds=gm.map.getBounds?.();
+    if(bounds){
+      const bbox=[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()];
+      if(bbox.every(Number.isFinite)&&bbox[0]>=-180&&bbox[2]<=180&&bbox[1]>=-90&&bbox[3]<=90&&bbox[0]<bbox[2]&&bbox[1]<bbox[3])url.searchParams.set('bbox',bbox.join(','));
+    }
+    url.searchParams.set('open','1');
+    const dialog=document.createElement('dialog');dialog.className='live-satellite-dialog';
+    const frame=document.createElement('iframe');frame.title='سامانه کامل تصاویر ماهواره‌ای';frame.src=url.href;
+    dialog.append(frame);
+    LiveDialogs.prepare(dialog,{title:'تصاویر ماهواره‌ای',subtitle:'انتخاب محدوده، منبع، تصویر و محصول',glyph:'satellite',size:'wide'});
+    document.body.append(dialog);
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    dialog.showModal();
+  }
   function toolForm(t){
     panel(t.title,`<p class="live-tool-description">${esc(t.description)}</p><form id="toolForm"></form>`,t.icon||'settings');const f=$('toolForm'),groups={};
     for(const [key,title]of [['input','ورودی‌ها'],['settings','تنظیمات'],['advanced','پیشرفته']]){const group=document.createElement(key==='advanced'?'details':'fieldset'),heading=document.createElement(key==='advanced'?'summary':'legend');heading.textContent=title;group.append(heading);f.append(group);groups[key]=group;}
@@ -223,7 +388,7 @@
     f.onsubmit=async e=>{e.preventDefault();run.disabled=true;errors.replaceChildren();const data=new FormData(f);data.set('key',t.key);try{const result=await request(app.dataset.tool,data);note('تحلیل در صف قرار گرفت.');toolDialog.close();showJobs();poll(result.url);}catch(error){errors.textContent=error.message;for(const [name,message]of Object.entries(error.fields||{})){const input=f.elements.namedItem(name);if(input){const help=document.createElement('small');help.textContent=message;help.className='field-error';input.setAttribute('aria-invalid','true');input.parentElement.append(help);}}}finally{run.disabled=false;}};
   }
   async function poll(url){try{const d=await request(url);resultState.setJob(url,d);if(resultTab==='jobs')drawResults();if(['queued','running'].includes(d.status)){setTimeout(()=>poll(url),2500);return;}note(d.status==='done'?'پردازش پایان یافت.':d.message||'پردازش پایان یافت.');}catch(e){note(e.message)}}
-  async function showJobs(){resultTab='jobs';drawResults();if(!links.history)return;try{const data=await request(links.history);for(const job of data.jobs||[])resultState.setJob(job.id,job);drawResults();}catch(e){note(e.message)}}
+  async function showJobs(){document.querySelector('.bottom').classList.remove('collapsed');resultTab='jobs';drawResults();if(!links.history)return;try{const data=await request(links.history);for(const job of data.jobs||[])resultState.setJob(job.id,job);drawResults();}catch(e){note(e.message)}}
   function showPublish(){
     const dialog=document.createElement('dialog');dialog.className='live-project-dialog';dialog.setAttribute('aria-label','انتشار لایه');const title=document.createElement('h2');title.textContent='انتشار Vector Tile';dialog.append(title);button('بستن',()=>dialog.close(),dialog);const form=document.createElement('form'),label=document.createElement('label'),select=document.createElement('select');label.textContent='لایهٔ منبع';for(const table of tables)select.add(new Option(table.title||table.key,table.key));label.append(select);form.append(label);const visibility=document.createElement('label'),checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.name='public';visibility.append(checkbox,document.createTextNode('انتشار عمومی — بدون کلید در دسترس همه خواهد بود'));form.append(visibility);const status=document.createElement('p');status.setAttribute('role','status');form.append(status);const run=button('انتشار لایه',()=>{},form,!editable);run.type='submit';form.onsubmit=async e=>{e.preventDefault();run.disabled=true;const [schema,...name]=select.value.split('.');const data=new FormData(form);data.set('schema',schema);data.set('table',name.join('.'));try{const result=await request(links.publish_api,data);status.textContent=result.message||'لایه منتشر شد.';}catch(error){status.textContent=error.message;}finally{run.disabled=!editable;}};dialog.append(form);document.body.append(dialog);dialog.onclose=()=>dialog.remove();const frame=LiveDialogs.standardize(dialog,{title:'انتشار Vector Tile',glyph:'layers'});LiveDialogs.formActions(frame,form);dialog.showModal();
   }
@@ -302,5 +467,5 @@
     $(id).prepend(iconFor(glyph));
   }
   $('contentsTab').onclick=()=>contentsView(false);$('catalogTab').onclick=()=>contentsView(true);$('catalogAdd').onclick=catalog;$('contentsToggle').onclick=()=>{$('contentsPanel').classList.add('open');$('contentsClose').focus();};$('contentsClose').onclick=()=>{$('contentsPanel').classList.remove('open');$('contentsToggle').focus();};
-  $('add').onclick=catalog;$('search').oninput=renderLayers;$('save').onclick=save;$('fit').onclick=()=>gm.fit();$('attributes').onclick=showTable;$('jobs').onclick=showJobs;$('collapse').onclick=()=>document.querySelector('.bottom').classList.toggle('collapsed');$('panelToggle').onclick=()=>toolList();$('panelClose').onclick=()=>LivePanels.close(document.querySelector('.details'));document.querySelector('.details').addEventListener('keydown',e=>{if(e.key==='Escape')LivePanels.close(document.querySelector('.details'));});$('title').oninput=()=>{markDirty()};gm.map.on('moveend',markDirty);gm.map.on('mousemove',e=>{$('coords').textContent=e.lngLat.lat.toFixed(5)+'°, '+e.lngLat.lng.toFixed(5)+'°';});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();save()}});window.addEventListener('beforeunload',e=>{if(state.dirty){e.preventDefault();e.returnValue=''}});for(const t of tables)button(t.table,()=>add(t.key),$('catalog'),!editable).classList.add('catalog-item');ribbon();renderLayers();showTable();
+  $('add').onclick=catalog;$('search').oninput=renderLayers;$('save').onclick=save;$('fit').onclick=()=>gm.fit();$('attributes').onclick=()=>showTable();$('jobs').onclick=showJobs;$('collapse').onclick=()=>document.querySelector('.bottom').classList.toggle('collapsed');$('panelToggle').onclick=()=>{const dock=$('toolPanel');if(dock.classList.contains('hidden'))toolList();else LivePanels.close(dock);};$('panelClose').onclick=()=>LivePanels.close(document.querySelector('.details'));document.querySelector('.details').addEventListener('keydown',e=>{if(e.key==='Escape')LivePanels.close(document.querySelector('.details'));});$('title').oninput=()=>{markDirty()};gm.map.on('moveend',markDirty);gm.map.on('mousemove',e=>{$('coords').textContent=e.lngLat.lat.toFixed(5)+'°, '+e.lngLat.lng.toFixed(5)+'°';});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();save()}});window.addEventListener('beforeunload',e=>{if(state.dirty){e.preventDefault();e.returnValue=''}});for(const t of tables)button(t.table,()=>add(t.key),$('catalog'),!editable).classList.add('catalog-item');ribbon();renderLayers();drawResults();
 })();

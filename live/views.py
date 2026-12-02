@@ -99,6 +99,8 @@ def studio(request, pk, map_id):
     links["workflow_plugins"] = reverse("live:workflow_plugins", args=[pk])
     if editable and "satellite" in links:
         links["workflow_satellite"] = reverse("live:workflow_satellite", args=[pk])
+    if "satellite" in links:
+        links["satellite_studio"] = reverse("live:satellite_studio", args=[pk])
     if "survey" in links:
         links["workflow_survey"] = reverse("live:workflow_survey", args=[pk])
     if editable and "ows" in links:
@@ -119,7 +121,8 @@ def studio(request, pk, map_id):
         if saved:
             layer.update(schema=saved.schema, table_name=saved.table)
     return render(request, "live/studio.html", {**_navigation(), "db": db, "project": project, "editable": editable,
-                  "config": cfg, "tables": tables, "tools": tools, "links": links})
+                  "config": cfg, "tables": tables, "tools": tools, "links": links,
+                  "tool_categories": [asdict(category) for category in sdk.categories()]})
 
 
 @site_user_required
