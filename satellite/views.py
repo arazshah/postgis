@@ -52,7 +52,7 @@ def _products() -> list[dict]:
 
 
 @site_user_required
-def index(request, pk):
+def index(request, pk, live_embed=False):
     db = workspace.get(request, pk, "viewer")
     reqs = list(SatRequest.objects.filter(database=db).select_related("raster")[:40])
     st = services.status(db)
@@ -67,9 +67,20 @@ def index(request, pk):
         "basemap": SiteSettings.get().map_tile_url,
         "rtlPlugin": request.build_absolute_uri(static("vendor/rtl-text/mapbox-gl-rtl-text.js")),
         "plansUrl": reverse("billing:plans"), "canEdit": db.can_edit,
+        "liveEmbed": live_embed,
     }
+    if live_embed:
+        cfg["liveStart"] = request.GET.get("open") == "1"
+        try:
+            bbox = [float(v) for v in request.GET.get("bbox", "").split(",")]
+            if len(bbox) == 4 and -180 <= bbox[0] < bbox[2] <= 180 and -90 <= bbox[1] < bbox[3] <= 90:
+                cfg["liveBounds"] = bbox
+        except ValueError:
+            pass
     return render(request, "satellite/index.html", {
         "db": db, "reqs": reqs, "st": st, "cfg": cfg, "configured": client.configured(),
+        "live_embed": live_embed,
+        "satellite_base": "satellite/live_base.html" if live_embed else "databases/_ws.html",
         "analyses": (ans := _analyses(db)), "an_active": any(a.active for a in ans), "an_cr": (acr := zonal_service.credits(db)),
         "monitors": list(SatMonitor.objects.filter(database=db)), "mon_lim": monitor_service.limits(db),
         "an_cr_pct": _pct(acr["used"], acr["cap"]), "max_features": zonal_service.zl.MAX_FEATURES,
@@ -80,6 +91,11 @@ def index(request, pk):
 
 def _pct(used: float, cap: float) -> int:
     return min(round(used * 100 / cap), 100) if cap else 100
+
+
+def _return_to_satellite(request, db, analysis=False):
+    route = "live:satellite_studio" if request.POST.get("live") == "1" else "satellite:index"
+    return redirect(reverse(route, args=[db.pk]) + ("#analysis" if analysis else ""))
 
 
 @site_user_required
@@ -249,7 +265,7 @@ def mon_action(request, pk, mon_id, action):
         messages.success(request, "پایش حذف شد؛ جدول نتیجه در پایگاه داده‌ی شما می‌ماند.")
     else:
         raise Http404
-    return redirect(reverse("satellite:index", args=[db.pk]) + "#analysis")
+    return _return_to_satellite(request, db, analysis=True)
 
 
 @site_user_required
@@ -262,7 +278,7 @@ def an_delete(request, pk, an_id):
     else:
         an.delete()
         messages.success(request, "تحلیل از فهرست حذف شد؛ جدول نتیجه در پایگاه داده‌ی شما می‌ماند و از «جدول‌ها» پاک می‌شود.")
-    return redirect(reverse("satellite:index", args=[db.pk]) + "#analysis")
+    return _return_to_satellite(request, db, analysis=True)
 
 
 @site_user_required
@@ -331,7 +347,7 @@ def toggle_public(request, pk, req):
     r.raster.save(update_fields=["is_public"])
     messages.success(request, "تصویر عمومی شد؛ هر کسی با نشانی آن را می‌بیند." if r.raster.is_public
                      else "تصویر دوباره خصوصی شد؛ فقط با ورود یا کلید API دیده می‌شود.")
-    return redirect("satellite:index", pk=db.pk)
+    return _return_to_satellite(request, db)
 
 
 @site_user_required
@@ -344,7 +360,7 @@ def delete(request, pk, req):
     else:
         services.delete_request(r)
         messages.success(request, "تصویر حذف شد و فضای آن آزاد شد.")
-    return redirect("satellite:index", pk=db.pk)
+    return _return_to_satellite(request, db)
 
 
 @csrf_exempt

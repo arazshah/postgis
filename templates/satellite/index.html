@@ -1,4 +1,4 @@
-{% extends "databases/_ws.html" %}{% load fa ws static %}
+{% extends satellite_base|default:"databases/_ws.html" %}{% load fa ws static %}
 {% block title %}تصویر ماهواره‌ای {{ db.db_name }} — {{ SITE_NAME }}{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'vendor/maplibre/maplibre-gl.css' %}"><link rel="stylesheet" href="{% static 'css/satellite.css' %}">{% endblock %}
 {% block ws %}
@@ -99,6 +99,7 @@
           <span class="sat-lab">برای چه کاری؟ <small class="muted">(اختیاری؛ بهترین منبع‌ها را بالا می‌آورد)</small></span>
           <div class="chips" data-goals role="group" aria-label="هدف شما"></div>
         </div>
+        {% if live_embed %}<label class="sat-mission-search">جستجوی ماهواره یا منبع داده<input type="search" data-mission-search placeholder="Sentinel، Landsat، DEM…" aria-label="جستجوی ماهواره یا منبع داده"></label>{% endif %}
         <div class="sat-tabs" data-tabs role="tablist" aria-label="دسته‌ی منبع"></div>
         <div class="sat-list" data-missions role="radiogroup" aria-label="منبع داده"></div>
         <p class="help small muted" data-mission-hint></p>

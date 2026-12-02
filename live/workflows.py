@@ -4,6 +4,7 @@ import json
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_http_methods
 
 from accounts.decorators import site_user_required
@@ -214,6 +215,17 @@ def survey_flow(request, pk):
         "templates": presets.template_choices(),
     }, request=request)
     return JsonResponse({"html": html})
+
+
+@site_user_required
+@require_GET
+@xframe_options_sameorigin
+def satellite_studio(request, pk):
+    """Reuse the platform's complete satellite workflow in the same-origin Live workspace."""
+    from satellite.views import index
+
+    _workspace(request, pk, "viewer", "satellite")
+    return index(request, pk, live_embed=True)
 
 
 @site_user_required

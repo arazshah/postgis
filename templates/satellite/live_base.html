@@ -1,0 +1,24 @@
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}تصاویر ماهواره‌ای | PostGIS Live{% endblock %}</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/ds.css' %}">
+  <link rel="stylesheet" href="{% static 'css/live-satellite.css' %}">
+  {% block head %}{% endblock %}
+  <script src="{% static 'js/ui.js' %}" defer></script>
+</head>
+<body class="live-satellite-embed">
+  <main>
+    {% for message in messages %}<p class="msg {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+    {% block ws %}{% endblock %}
+  </main>
+  <script src="{% static 'js/app.js' %}" defer></script>
+  <script src="{% static 'js/live-satellite.js' %}" defer></script>
+  {% block ws_scripts %}{% endblock %}
+</body>
+</html>

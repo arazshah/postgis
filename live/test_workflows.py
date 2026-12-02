@@ -130,6 +130,27 @@ class WorkflowTests(BaseCase):
         self.assertIn('example', response.json()['html'])
         self.assertEqual(search.call_args.args[2]['bbox'], [51, 35, 52, 36])
 
+    def test_satellite_studio_reuses_full_catalog_and_map_bounds(self):
+        self.client.force_login(self.user)
+        with mock.patch('satellite.client.configured', return_value=True):
+            response = self.client.get(reverse('live:satellite_studio', args=[self.db.pk]), {
+                'bbox': '51,35,52,36', 'open': '1',
+            })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers['X-Frame-Options'], 'SAMEORIGIN')
+        self.assertTemplateUsed(response, 'satellite/live_base.html')
+        self.assertEqual(response.context['cfg']['liveBounds'], [51, 35, 52, 36])
+        self.assertTrue(response.context['cfg']['liveStart'])
+        self.assertContains(response, 'data-missions')
+        self.assertContains(response, 'data-draw')
+
+    def test_satellite_studio_rejects_another_workspace(self):
+        from accounts.models import User
+
+        self.client.force_login(User.objects.create_user('09120000004'))
+        response = self.client.get(reverse('live:satellite_studio', args=[self.db.pk]))
+        self.assertEqual(response.status_code, 404)
+
     def test_live_table_exposes_edit_controls_to_editor(self):
         self.client.force_login(self.user)
         table = mock.Mock(schema='public', name='roads')

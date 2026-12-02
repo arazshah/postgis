@@ -77,7 +77,7 @@
   // ---------------------------------------------------------------- مودال سفارش
   const dlg = document.getElementById("sat-dlg");
   const $ = (sel) => dlg.querySelector(sel);
-  const S = {step: 1, bbox: null, scene: null, scenes: null, product: null, quote: null, busy: false, mission: "sentinel2", missions: null, mode: "scene", mask: true};
+  const S = {step: 1, bbox: cfg.liveBounds || null, scene: null, scenes: null, product: null, quote: null, busy: false, mission: "sentinel2", missions: null, mode: "scene", mask: true};
   let map = null, drawing = null, drawA = null;
 
   const post = async (url, data) => {
@@ -106,7 +106,8 @@
     if (cfg.rtlPlugin) maplibregl.setRTLTextPlugin(cfg.rtlPlugin, true).catch(() => {});
     const raster = {version: 8, sources: {o: {type: "raster", tiles: [cfg.basemap], tileSize: 256, attribution: "© OpenStreetMap"}},
       layers: [{id: "o", type: "raster", source: "o"}]};
-    map = new maplibregl.Map({container: "sat-map", style: cfg.iranStyle || raster, bounds: [[44, 25], [63.5, 40]],
+    const b = S.bbox;
+    map = new maplibregl.Map({container: "sat-map", style: cfg.iranStyle || raster, bounds: b ? [[b[0], b[1]], [b[2], b[3]]] : [[44, 25], [63.5, 40]],
       fitBoundsOptions: {padding: 20}, attributionControl: {compact: true}});
     map.addControl(new maplibregl.NavigationControl({showCompass: false}), "top-left");
     dlg.satMap = map;  // دستگیره برای آزمون خودکار مرورگر
@@ -286,7 +287,9 @@
 
   function renderMissions() {
     const wrap = $("[data-missions]"), tabs = $("[data-tabs]");
-    const listed = S.missions.filter((m) => m.available), off = S.missions.filter((m) => !m.available);
+    const query = ($("[data-mission-search]")?.value || "").trim().toLocaleLowerCase();
+    const listed = S.missions.filter((m) => m.available && (!query || [m.title, m.key, m.agency, m.group].some(v => String(v || "").toLocaleLowerCase().includes(query))));
+    const off = S.missions.filter((m) => !m.available);
     const groups = GROUPS.filter(([g]) => listed.some((m) => (m.group || "optical") === g));
     if (!groups.some(([g]) => g === S.tab) && groups.length) S.tab = groups[0][0];
     tabs.innerHTML = "";
@@ -316,7 +319,7 @@
       row.querySelector("[data-info]").addEventListener("click", (e) => openCat(m.key, e.currentTarget));
       wrap.append(row);
     });
-    $("[data-mission-hint]").textContent = off.length ? `${off.map((m) => m.title).join("، ")} فعلاً در دسترس نیست.` : "";
+    $("[data-mission-hint]").textContent = query && !rows.length ? "منبعی مطابق جستجو پیدا نشد." : off.length ? `${off.map((m) => m.title).join("، ")} فعلاً در دسترس نیست.` : "";
     renderStep2(); renderProds();
   }
 
@@ -606,4 +609,7 @@
     cardsEl.scrollIntoView({behavior: "smooth"});
   });
   go(1);
+  $("[data-mission-search]")?.addEventListener("input", () => { if (S.missions) renderMissions(); });
+  if (S.bbox) renderArea();
+  if (cfg.liveStart) document.querySelector('[data-sat-open]:not(:disabled)')?.click();
 })();

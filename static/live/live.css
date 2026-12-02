@@ -140,3 +140,43 @@ body{font:14px/1.7 var(--f-body);background:var(--paper);color:var(--ink)}button
 .live-top strong{display:flex;align-items:center;gap:7px}.live-top strong>.i{width:24px;height:24px;color:#7fe4d9}.live-top #save,.contents-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .live-chooser{max-width:980px;margin:48px auto;padding:24px}.live-chooser-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}.live-chooser-heading h1{font-size:26px;margin:0}.live-chooser-heading p{color:var(--ink-2);margin:4px 0}.live-chooser-link{border:1px solid var(--line);border-radius:8px;background:white;padding:9px 14px;white-space:nowrap}.live-chooser-bar{display:flex;align-items:end;gap:16px;margin-bottom:16px}.live-chooser-bar form{display:flex;align-items:end;margin:0;gap:8px;flex:1}.live-chooser-search{display:grid;gap:5px;flex:1;font-size:13px;font-weight:500}.live-chooser-search input{width:100%;height:43px;background:white;border-radius:8px}.live-chooser-bar .primary{width:auto;margin:0;height:43px;white-space:nowrap}.live-chooser-list{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}.live-chooser-list .project{display:flex;align-items:center;gap:12px;padding:15px;margin:0;border-color:var(--line);border-radius:12px;color:var(--ink);min-width:0}.live-chooser-list .project:hover{border-color:#9bd4d8;background:#f8fcfc}.live-chooser-icon{width:42px;height:42px;background:var(--teal-soft);color:var(--teal);display:grid;place-items:center;border-radius:9px;flex:none}.live-chooser-chevron{margin-inline-start:auto;color:var(--ink-2)}.live-chooser-list .project small{margin-top:4px;color:var(--ink-2);overflow-wrap:anywhere}
 @media(max-width:650px){.live-chooser{padding:16px;margin:16px auto}.live-chooser-heading{align-items:flex-start}.live-chooser-heading h1{font-size:20px}.live-chooser-bar{display:grid}.live-chooser-list{grid-template-columns:1fr}}
+
+/* Desktop GIS layer commands, attribute window and processing toolbox. */
+.live-app .bottom.collapsed{height:auto;min-height:44px;flex-shrink:0}
+.live-app .bottom.collapsed #results{display:none}
+.live-table-dialog[open].live-dialog-wide{width:min(1450px,calc(100vw - 32px));height:min(76dvh,780px)}
+.live-table-dialog .live-dialog-body{flex:1;padding:0;display:flex;min-height:0;overflow:hidden}
+#tableResults{flex:1;min-width:0;overflow:auto;padding:16px}
+#tableResults table{width:max-content;min-width:100%;border-spacing:0;border-collapse:separate}
+#tableResults th{position:sticky;top:0;z-index:1;background:#edf3f7;font-weight:700}
+#tableResults td,#tableResults th{padding:10px 14px;border-bottom:1px solid #e5edf2;border-inline-end:1px solid #edf2f5}
+#tableResults tbody tr:hover{background:#edf8f8}
+#tableResults .live-cell{max-width:320px}
+.live-table-dialog .live-dialog-actions{justify-content:center}
+.live-table-page{min-width:115px;text-align:center;color:var(--ink-2)}
+.sx-menu{position:fixed;z-index:1000;min-width:230px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;background:white;border:1px solid #dce5ed;border-radius:10px;padding:5px;box-shadow:0 12px 35px #17344935}
+.sx-menu .mi{display:flex;width:100%;border:0;border-radius:6px;align-items:center;text-align:start;padding:9px 10px;gap:10px;min-height:37px;font-size:13px}
+.sx-menu .mi .i{color:#62788b}.sx-menu .mi:hover:not(:disabled){background:var(--teal-soft)}.sx-menu .mi.danger,.sx-menu .mi.danger .i{color:#b43e35}
+.sx-menu .msep{height:1px;background:#dce5ed;margin:4px 6px}
+.live-layer-rename{width:100%;min-width:0;flex:1;padding:5px 7px;border-color:var(--teal);font-size:12px}
+#toolPanel{width:320px;background:white;border-inline-start:1px solid var(--line);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#toolPanel.hidden{display:none}
+#toolPanel .panel-heading{flex:none;padding:0 0 11px;margin:0;border-bottom:1px solid var(--line)}
+#toolPanel .panel-heading h3{margin:0;padding:0;border:0}
+#toolPanel>#panel:empty{display:none}
+#liveToolbox{display:flex;flex-direction:column;min-height:0;flex:1;gap:10px;padding-top:10px}
+#toolSearch{width:100%;height:40px;border:1px solid #ccd9e3;border-radius:8px;flex:none}
+#toolTree{flex:1;min-height:0;overflow:auto}
+.live-tool-group{border:0;margin:0 0 4px;padding:0;background:transparent}
+.live-tool-group summary{display:flex;gap:8px;align-items:center;cursor:pointer;padding:9px 8px;border-radius:6px;background:#f4f7fa;font-weight:600;list-style:none;font-size:13px}
+.live-tool-group summary::-webkit-details-marker{display:none}.live-tool-group summary::before{content:'‹';font-size:18px;color:#62788b;line-height:1}.live-tool-group[open] summary::before{transform:rotate(-90deg)}
+.live-tool-group summary .i{color:var(--teal)}.live-tool-count{margin-inline-start:auto;color:#62788b;font-size:11px}
+.live-tool-children{margin-inline-start:12px;border-inline-start:1px solid #dce5ed;padding-inline-start:6px;display:grid;gap:2px;margin-top:3px}
+.live-tool-children button{display:flex;align-items:center;gap:7px;flex-wrap:wrap;text-align:start;justify-content:flex-start;border:0;padding:8px;min-height:38px;font-size:12px;width:100%;border-radius:5px}
+.live-tool-children button small{display:block;color:#71869a;font-size:10px;margin-inline-start:auto;overflow-wrap:anywhere}
+.live-tool-children button .i{color:var(--teal);width:15px;height:15px}
+.live-satellite-dialog[open].live-dialog-wide{width:min(1420px,calc(100vw - 24px));height:calc(100dvh - 24px);max-height:calc(100dvh - 24px)}
+.live-satellite-dialog .live-dialog-body{padding:0;display:flex;flex:1;overflow:hidden}
+.live-satellite-dialog iframe{display:block;border:0;flex:1;min-width:0;width:100%;height:100%;background:#f4f7fa}
+@media(max-width:1000px){#toolPanel{width:min(340px,100%);box-shadow:0 8px 26px #17344928}}
+@media(max-width:700px){.live-table-dialog[open].live-dialog-wide,.live-satellite-dialog[open].live-dialog-wide{width:calc(100vw - 12px);height:calc(100dvh - 12px);max-height:calc(100dvh - 12px)}#tableResults{padding:8px}#toolPanel{width:min(340px,100%)}.live-tool-children button small{max-width:90px}}
