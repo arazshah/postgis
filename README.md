@@ -1,4 +1,14 @@
-# ژئوپایگاه — پایگاه داده مکانی PostGIS به‌صورت سرویس
+# PostGIS.ir · Hosted Spatial Database
+
+[PostGIS.ir](https://postgis.ir/) is a managed PostgreSQL/PostGIS service with a Persian web workspace. Start with one public spatial layer: create a database, import the layer, then open its table on the map. You can also use the connection settings in QGIS; keep credentials out of screenshots and shared projects.
+
+- **Try the hosted service:** [PostGIS.ir](https://postgis.ir/) · [Persian guides](https://postgis.ir/help/) · [Knowledge base](https://postgis.ir/kb/)
+- **Evaluate it for a team:** [Enterprise information](https://postgis.ir/help/enterprise/)
+- **Read the repository:** the remaining Persian documentation covers the application and its development and deployment workflows. These are separate from trying the hosted service.
+
+---
+
+## ژئوپایگاه — راهنمای فارسی
 
 پنل فارسی برای ساخت پایگاه داده PostGIS آماده برای WebGIS، QGIS و GeoServer.
 کاربر ثبت‌نام می‌کند، یک نام و رمز انتخاب می‌کند، افزونه‌ها را تیک می‌زند و اطلاعات اتصال را تحویل می‌گیرد.
