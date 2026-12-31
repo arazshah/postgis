@@ -293,11 +293,10 @@ class AdminTests(Base):
         self.assertContains(r, "گزارش ماهانه")
 
     def test_manual_preview_counts_email_and_sms(self):
-        mail.save_config(enabled=True, host="smtp.example.com", port=587, security="starttls",
-                         username="no-reply@example.com", password="test-password")
         self.route(channel="both", template_id="123")
         mk(1), mk(2, phone=False)
-        r = self.client.post(reverse("admin:winback_manual"), {"route": "no_database", "limit": 50})
+        with mock.patch("winback.services.timezone.now", return_value=ADMIN_NOW):
+            r = self.client.post(reverse("admin:winback_manual"), {"route": "no_database", "limit": 50})
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "2 ایمیل")
         self.assertContains(r, "1 پیامک")
