@@ -839,7 +839,7 @@ class MailConfigAdmin(admin.ModelAdmin):
     readonly_fields = ("dns_view",)
 
     def get_fields(self, request, obj=None):
-        return [*self.form.Meta.fields, "dns_view"]
+        return [*self.form.Meta.fields, "new_password", "dns_view"]
 
     @admin.display(description="وضعیت DNS دامنه (آخرین بررسی)")
     def dns_view(self, obj):

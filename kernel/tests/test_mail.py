@@ -3,12 +3,14 @@ import datetime
 import smtplib
 from unittest import mock
 
+from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.core import mail as djmail
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from kernel import mail
+from kernel.admin import MailConfigAdmin
 from kernel.models import MailConfig, OutgoingEmail
 
 U = get_user_model()
@@ -16,6 +18,10 @@ S = OutgoingEmail.Status
 
 
 class MailTests(TestCase):
+    def test_admin_edit_form_shows_password_field(self):
+        admin = MailConfigAdmin(MailConfig, AdminSite())
+        self.assertIn("new_password", admin.get_fields(None, MailConfig()))
+
     def setUp(self):
         self.user = U.objects.create_user(None, password="x", email="a@example.com", full_name="الف")
 
