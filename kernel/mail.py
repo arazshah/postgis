@@ -5,7 +5,7 @@
   (فقط با رضایت از `set_consent_provider`). جز `security`، فقط به **ایمیل تأییدشده** می‌رود.
 - درخواست کاربر منتظر SMTP نمی‌ماند: ایمیل در صف ثبت می‌شود؛ `urgent=True` بعد از commit یک بار فوری امتحان می‌کند و
   اگر نشد کار دوره‌ای (`tick`) با تأخیر افزایشی دوباره می‌فرستد. هیچ‌وقت استثنا به فراخوان نمی‌دهد.
-- بدون تنظیم فعال در پنل، همان `EMAIL_BACKEND` پروژه (کنسول/متغیر محیطی/آزمون) استفاده می‌شود.
+- تنظیمات SMTP فقط از پنل خوانده می‌شود؛ backend کنسول برای آزمون‌های توسعه باقی می‌ماند.
 - رمز SMTP هرگز در لاگ/خطا نمی‌آید.
 """
 from __future__ import annotations
@@ -203,8 +203,8 @@ def _pref_allows(user, category: str) -> bool:
 
 
 def available() -> bool:
-    """سرور ایمیل واقعاً تنظیم است؟ (تنظیم پنل یا EMAIL_HOST). وگرنه اعلان‌ها به پیامک برمی‌گردند و گم نمی‌شوند."""
-    return _ready(config()) or bool(getattr(settings, "EMAIL_HOST", ""))
+    """سرور ایمیل در پنل فعال و آماده است؟"""
+    return _ready(config())
 
 
 def can_email(user) -> bool:
@@ -354,6 +354,8 @@ def tick(now=None) -> dict:
 def send_test(to: str) -> tuple[bool, str]:
     """ایمیل آزمایشی همزمان (برای دکمه‌ی پنل)؛ نتیجه را فوری و بدون صف نشان می‌دهد."""
     cfg = config()
+    if not _ready(cfg):
+        return False, "ارسال ایمیل در پنل فعال نیست یا رمز تنظیم نشده است."
     try:
         subject, html, text = render("mail_test", {})
         msg = EmailMultiAlternatives(subject, text, _from_header(cfg), [to],
