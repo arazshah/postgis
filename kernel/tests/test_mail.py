@@ -109,6 +109,15 @@ class MailTests(TestCase):
         cfg = mail.save_config(enabled=True, host="h", port=587, security="starttls", username="u")
         self.assertFalse(cfg.enabled)
 
+    @override_settings(EMAIL_HOST="smtp-from-environment.example")
+    def test_environment_smtp_does_not_activate_email(self):
+        self.assertFalse(mail.available())
+
+    def test_send_test_requires_enabled_panel_configuration(self):
+        ok, detail = mail.send_test("admin@example.com")
+        self.assertFalse(ok)
+        self.assertIn("فعال", detail)
+
     @override_settings(DEFAULT_FROM_EMAIL="d@example.com")
     def test_from_and_reply_to_from_config(self):
         mail.save_config(enabled=False, host="h", port=587, security="starttls", username="u",
